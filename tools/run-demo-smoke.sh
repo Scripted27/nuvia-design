@@ -56,7 +56,7 @@ for attempt in $(seq 1 90); do
   PID="$(adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' || true)"
   if [ -n "$PID" ]; then
     FOREGROUND="$(adb shell dumpsys activity activities 2>/dev/null | grep -E 'mResumedActivity|topResumedActivity' | grep -F "$PACKAGE" || true)"
-    WINDOW_FOCUSED="$(adb shell dumpsys window windows 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | grep -F "$PACKAGE" || true)"
+    WINDOW_FOCUSED="$(adb shell dumpsys window windows 2>/dev/null | grep 'mCurrentFocus=' | grep -F "$PACKAGE" || true)"
     if [ -n "$FOREGROUND" ] && [ -n "$WINDOW_FOCUSED" ]; then break; fi
   fi
   sleep 2
@@ -81,7 +81,7 @@ for attempt in $(seq 1 5); do
   sleep 3
 done
 SYSTEM_ANR_WINDOW="$(adb shell dumpsys window windows 2>/dev/null | grep -F 'Application Not Responding' || true)"
-WINDOW_FOCUSED="$(adb shell dumpsys window windows 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | grep -F "$PACKAGE" || true)"
+WINDOW_FOCUSED="$(adb shell dumpsys window windows 2>/dev/null | grep 'mCurrentFocus=' | grep -F "$PACKAGE" || true)"
 if [ -n "$SYSTEM_ANR_WINDOW" ] || [ -z "$WINDOW_FOCUSED" ]; then
   adb shell dumpsys window windows > artifacts/window-state.txt 2>&1 || true
   adb logcat -d -t 16000 > artifacts/logcat.txt || true
@@ -90,11 +90,12 @@ if [ -n "$SYSTEM_ANR_WINDOW" ] || [ -z "$WINDOW_FOCUSED" ]; then
 fi
 printf '%s\n' "$WINDOW_FOCUSED" > artifacts/window-focus.txt
 adb shell dumpsys gfxinfo "$PACKAGE" reset
-adb shell input keyevent 22
-adb shell input keyevent 22
-adb shell input keyevent 22
+for key in 22 22 20 20 21 21 19 19; do
+  adb shell input keyevent "$key"
+  sleep 0.25
+done
 sleep 4
-WINDOW_FOCUSED="$(adb shell dumpsys window windows 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | grep -F "$PACKAGE" || true)"
+WINDOW_FOCUSED="$(adb shell dumpsys window windows 2>/dev/null | grep 'mCurrentFocus=' | grep -F "$PACKAGE" || true)"
 SYSTEM_ANR_WINDOW="$(adb shell dumpsys window windows 2>/dev/null | grep -F 'Application Not Responding' || true)"
 if [ -n "$SYSTEM_ANR_WINDOW" ] || [ -z "$WINDOW_FOCUSED" ]; then
   adb shell dumpsys window windows > artifacts/window-state.txt 2>&1 || true
@@ -116,8 +117,9 @@ if grep -q 'DUMP TIMEOUT' artifacts/meminfo.txt || ! grep -Eq 'TOTAL[[:space:]]+
   exit 1
 fi
 adb shell dumpsys gfxinfo "$PACKAGE" > artifacts/gfxinfo.txt
-if ! grep -Eq 'Total frames rendered:[[:space:]]*[1-9][0-9]*' artifacts/gfxinfo.txt; then
-  echo "gfxinfo has no positive rendered-frame count." >&2
+FRAME_COUNT="$(sed -n 's/^Total frames rendered:[[:space:]]*//p' artifacts/gfxinfo.txt | head -n 1)"
+if ! [[ "$FRAME_COUNT" =~ ^[0-9]+$ ]] || [ "$FRAME_COUNT" -lt 5 ]; then
+  echo "gfxinfo has fewer than five rendered frames; sample is not exploitable (count: ${FRAME_COUNT:-missing})." >&2
   exit 1
 fi
 adb shell getprop ro.build.version.sdk > artifacts/api-level.txt
