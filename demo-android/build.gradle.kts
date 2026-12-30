@@ -4,7 +4,7 @@ plugins {
 }
 android {
     namespace = "dev.nuvia.design.demo"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
         applicationId = "dev.nuvia.design.demo"
         minSdk = 23
