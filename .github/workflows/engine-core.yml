@@ -38,6 +38,16 @@ jobs:
         run: |
           set -Eeuo pipefail
           mkdir -p artifacts
+          # GitHub's Ubuntu runner exposes KVM but does not always grant the
+          # runner user access through the kvm group. Fix device permissions
+          # explicitly before launching the x86_64 emulator.
+          if [ ! -c /dev/kvm ]; then
+            echo "KVM device /dev/kvm is unavailable on this runner." >&2
+            exit 1
+          fi
+          sudo chmod 666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          ls -l /dev/kvm
           sdkmanager --install "emulator" "system-images;android-35;default;x86_64"
           echo "no" | avdmanager create avd --force --name nuvia-ci --package "system-images;android-35;default;x86_64"
           test -x "$ANDROID_HOME/emulator/emulator"
