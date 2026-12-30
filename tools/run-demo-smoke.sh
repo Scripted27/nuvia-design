@@ -119,7 +119,7 @@ adb shell dumpsys gfxinfo "$PACKAGE" reset > artifacts/gfxinfo-reset.txt
 # 24 deliberate D-pad events at 300 ms spacing provide a broader, repeatable sample.
 for round in 1 2 3; do
   for key in 22 22 20 20 21 21 19 19; do
-    printf 'round=%s keycode=%s\\n' "$round" "$key" >> artifacts/interaction-events.txt
+    printf 'round=%s keycode=%s\n' "$round" "$key" >> artifacts/interaction-events.txt
     adb shell input keyevent "$key"
     sleep 0.30
   done
@@ -176,8 +176,8 @@ GPU_POLICY_LINE="$(grep -m1 'GPU Context timeout:' artifacts/gfxinfo.txt || true
 {
   printf 'total_frames=%s\n' "$FRAME_COUNT"
   printf 'janky_frames=%s\n' "${JANK_LINE#Janky frames: }"
-  printf '%s\\n' "$P50_LINE" "$P90_LINE" "$P95_LINE"
-  printf 'gpu_context_timeout_policy_field=%s (configuration field; not a timeout event count)\\n' "${GPU_POLICY_LINE#GPU Context timeout: }"
+  printf '%s\n' "$P50_LINE" "$P90_LINE" "$P95_LINE"
+  printf 'gpu_context_timeout_policy_field=%s (configuration field; not a timeout event count)\n' "${GPU_POLICY_LINE#GPU Context timeout: }"
 } > artifacts/gfxinfo-summary.txt
 adb shell getprop ro.build.version.sdk > artifacts/api-level.txt
 echo "Demo launch, foreground, 1280x720 screenshot, startup timing, PSS and post-interaction gfxinfo checks passed."
