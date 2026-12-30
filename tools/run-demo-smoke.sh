@@ -104,6 +104,11 @@ if [ -n "$SYSTEM_ANR_WINDOW" ] || [ -z "$WINDOW_FOCUSED" ]; then
   exit 1
 fi
 printf '%s\n' "$WINDOW_FOCUSED" > artifacts/window-focus.txt
+# Warm up the Compose screen once before measuring the interaction sample.
+for key in 22 20 21 19; do
+  adb shell input keyevent "$key"
+done
+sleep 2
 # gfxinfo reset prints the PRE-reset counters to stdout. Keep that separate
 # from the post-interaction sample so the two measurements cannot be confused.
 adb shell dumpsys gfxinfo "$PACKAGE" reset > artifacts/gfxinfo-reset.txt
@@ -154,5 +159,15 @@ if ! [[ "$FRAME_COUNT" =~ ^[0-9]+$ ]] || [ "$FRAME_COUNT" -lt 5 ]; then
   echo "gfxinfo has fewer than five rendered frames; sample is not exploitable (count: ${FRAME_COUNT:-missing})." >&2
   exit 1
 fi
+JANK_LINE="$(grep -m1 '^Janky frames:' artifacts/gfxinfo.txt || true)"
+P50_LINE="$(grep -m1 '^50th percentile:' artifacts/gfxinfo.txt || true)"
+P90_LINE="$(grep -m1 '^90th percentile:' artifacts/gfxinfo.txt || true)"
+P95_LINE="$(grep -m1 '^95th percentile:' artifacts/gfxinfo.txt || true)"
+GPU_TIMEOUT_LINE="$(grep -m1 'GPU Context timeout:' artifacts/gfxinfo.txt || true)"
+{
+  printf 'total_frames=%s\\n' "$FRAME_COUNT"
+  printf 'janky_frames=%s\\n' "${JANK_LINE#Janky frames: }"
+  printf '%s\\n' "$P50_LINE" "$P90_LINE" "$P95_LINE" "$GPU_TIMEOUT_LINE"
+} > artifacts/gfxinfo-summary.txt
 adb shell getprop ro.build.version.sdk > artifacts/api-level.txt
 echo "Demo launch, foreground, 1280x720 screenshot, startup timing, PSS and post-interaction gfxinfo checks passed."
