@@ -10,13 +10,9 @@ for key in 22 20 21 19; do adb shell input keyevent "$key"; sleep 0.25; done
 sleep 5
 adb shell dumpsys gfxinfo "$PACKAGE" reset > artifacts/benchmark-gfxinfo-reset.txt
 : > artifacts/benchmark-input-events.txt
-keys=(22 20 21 19)
-for ((i=0; i<EVENTS; i++)); do
-  key="${keys[$((i % 4))]}"
-  printf 'event=%d keycode=%s\n' "$i" "$key" >> artifacts/benchmark-input-events.txt
-  adb shell input keyevent "$key"
-  sleep "$INTERVAL"
-done
+# Keep input generation inside the emulator to avoid one ADB round-trip per key.
+# 2,400 events give headroom for the >=300 valid-frame requirement.
+adb shell "i=0; while [ \"\$i\" -lt \"$EVENTS\" ]; do case \$((i % 4)) in 0) key=22;; 1) key=20;; 2) key=21;; 3) key=19;; esac; input keyevent \"\$key\"; echo event=\$i keycode=\$key; i=\$((i + 1)); sleep \"$INTERVAL\"; done" > artifacts/benchmark-input-events.txt
 sleep 2
 adb shell dumpsys gfxinfo "$PACKAGE" framestats > artifacts/benchmark-framestats.txt
 adb shell dumpsys gfxinfo "$PACKAGE" > artifacts/benchmark-gfxinfo-summary-raw.txt
