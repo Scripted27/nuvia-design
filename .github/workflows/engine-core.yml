@@ -36,11 +36,14 @@ jobs:
         run: gradle --no-daemon --console=plain --info clean :engine-core:test :demo-android:assembleDebug
       - name: Run demo and collect screenshot and runtime metrics
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_2
+          emulator-boot-timeout: 900
           script: |
             mkdir -p artifacts
             adb install demo-android/build/outputs/apk/debug/demo-android-debug.apk
@@ -60,5 +63,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: compose-demo-evidence
-          path: artifacts/
+          path: |
+            artifacts/
+            demo-android/build/outputs/apk/debug/demo-android-debug.apk
           if-no-files-found: warn
