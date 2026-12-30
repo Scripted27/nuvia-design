@@ -87,6 +87,11 @@ jobs:
             echo "PackageManager remained unavailable after emulator boot." >&2
             exit 1
           fi
+          # Standardize evidence capture to a reproducible 16:9 HD display.
+          adb shell wm size 1280x720
+          adb shell wm density 240
+          adb shell wm size > artifacts/display-profile-size.txt
+          adb shell wm density > artifacts/display-profile-density.txt
           for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
             for attempt in $(seq 1 5); do
               adb shell settings put global "$setting" 0 >/dev/null 2>&1 && break
