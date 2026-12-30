@@ -176,7 +176,8 @@ GPU_POLICY_LINE="$(grep -m1 'GPU Context timeout:' artifacts/gfxinfo.txt || true
 {
   printf 'total_frames=%s\n' "$FRAME_COUNT"
   printf 'janky_frames=%s\n' "${JANK_LINE#Janky frames: }"
-  printf '%s\n' "$P50_LINE" "$P90_LINE" "$P95_LINE" "$GPU_TIMEOUT_LINE"
+  printf '%s\\n' "$P50_LINE" "$P90_LINE" "$P95_LINE"
+  printf 'gpu_context_timeout_policy_field=%s (configuration field; not a timeout event count)\\n' "${GPU_POLICY_LINE#GPU Context timeout: }"
 } > artifacts/gfxinfo-summary.txt
 adb shell getprop ro.build.version.sdk > artifacts/api-level.txt
 echo "Demo launch, foreground, 1280x720 screenshot, startup timing, PSS and post-interaction gfxinfo checks passed."
