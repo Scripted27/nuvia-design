@@ -39,8 +39,9 @@ jobs:
           set -Eeuo pipefail
           mkdir -p artifacts
           sdkmanager --install "emulator" "system-images;android-35;default;x86_64"
-          echo "no" | avdmanager create avd --force --name nuvia-ci --package "system-images;android-35;default;x86_64" --device "pixel_2"
-          emulator -avd nuvia-ci -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 > artifacts/emulator.log 2>&1 &
+          echo "no" | avdmanager create avd --force --name nuvia-ci --package "system-images;android-35;default;x86_64"
+          test -x "$ANDROID_HOME/emulator/emulator"
+          "$ANDROID_HOME/emulator/emulator" -avd nuvia-ci -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 > artifacts/emulator.log 2>&1 &
           EMULATOR_PID=$!
           echo "$EMULATOR_PID" > artifacts/emulator.pid
           trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
