@@ -51,28 +51,58 @@ adb shell am force-stop "$PACKAGE" || true
 adb shell am start -n "$ACTIVITY" 2>&1 | tee artifacts/startup.txt
 PID=""
 FOREGROUND=""
+WINDOW_FOCUSED=""
 for attempt in $(seq 1 90); do
   PID="$(adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' || true)"
   if [ -n "$PID" ]; then
     FOREGROUND="$(adb shell dumpsys activity activities 2>/dev/null | grep -E 'mResumedActivity|topResumedActivity' | grep -F "$PACKAGE" || true)"
-    if [ -n "$FOREGROUND" ]; then break; fi
+    WINDOW_FOCUSED="$(adb shell dumpsys window windows 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | grep -F "$PACKAGE" || true)"
+    if [ -n "$FOREGROUND" ] && [ -n "$WINDOW_FOCUSED" ]; then break; fi
   fi
   sleep 2
 done
-if [ -z "$PID" ] || [ -z "$FOREGROUND" ]; then
-  adb logcat -d -t 12000 > artifacts/logcat.txt || true
+if [ -z "$PID" ] || [ -z "$FOREGROUND" ] || [ -z "$WINDOW_FOCUSED" ]; then
+  adb logcat -d -t 16000 > artifacts/logcat.txt || true
   adb shell dumpsys activity activities > artifacts/activity-state.txt 2>&1 || true
-  echo "Demo process/resumed foreground activity was not confirmed within 180 seconds." >&2
+  adb shell dumpsys window windows > artifacts/window-state.txt 2>&1 || true
+  echo "Demo process, resumed activity and focused app window were not all confirmed within 180 seconds." >&2
   exit 1
 fi
 printf 'pid=%s\n' "$PID" > artifacts/process.txt
 printf '%s\n' "$FOREGROUND" > artifacts/activity-state.txt
+printf '%s\n' "$WINDOW_FOCUSED" > artifacts/window-focus.txt
 sleep 5
+# A cold API 35 emulator can surface a system ANR dialog over the demo.
+# Wait/dismiss only that system dialog, then require the demo window to regain focus.
+for attempt in $(seq 1 5); do
+  SYSTEM_ANR_WINDOW="$(adb shell dumpsys window windows 2>/dev/null | grep -F 'Application Not Responding' || true)"
+  [ -z "$SYSTEM_ANR_WINDOW" ] && break
+  adb shell input keyevent 4 || true
+  sleep 3
+done
+SYSTEM_ANR_WINDOW="$(adb shell dumpsys window windows 2>/dev/null | grep -F 'Application Not Responding' || true)"
+WINDOW_FOCUSED="$(adb shell dumpsys window windows 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | grep -F "$PACKAGE" || true)"
+if [ -n "$SYSTEM_ANR_WINDOW" ] || [ -z "$WINDOW_FOCUSED" ]; then
+  adb shell dumpsys window windows > artifacts/window-state.txt 2>&1 || true
+  adb logcat -d -t 16000 > artifacts/logcat.txt || true
+  echo "System ANR dialog remains or demo window lost focus; refusing a contaminated screenshot." >&2
+  exit 1
+fi
+printf '%s\n' "$WINDOW_FOCUSED" > artifacts/window-focus.txt
 adb shell dumpsys gfxinfo "$PACKAGE" reset
 adb shell input keyevent 22
 adb shell input keyevent 22
 adb shell input keyevent 22
 sleep 4
+WINDOW_FOCUSED="$(adb shell dumpsys window windows 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | grep -F "$PACKAGE" || true)"
+SYSTEM_ANR_WINDOW="$(adb shell dumpsys window windows 2>/dev/null | grep -F 'Application Not Responding' || true)"
+if [ -n "$SYSTEM_ANR_WINDOW" ] || [ -z "$WINDOW_FOCUSED" ]; then
+  adb shell dumpsys window windows > artifacts/window-state.txt 2>&1 || true
+  adb logcat -d -t 16000 > artifacts/logcat.txt || true
+  echo "Demo lost window focus or a system ANR dialog appeared during interaction." >&2
+  exit 1
+fi
+printf '%s\n' "$WINDOW_FOCUSED" > artifacts/window-focus.txt
 adb exec-out screencap -p > artifacts/compose-demo.png
 test -s artifacts/compose-demo.png
 adb logcat -d -t 12000 > artifacts/logcat.txt
