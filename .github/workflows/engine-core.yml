@@ -9,12 +9,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: engine-core-${{ github.ref }}
+  group: engine-core-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
   test-and-demo:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -32,7 +33,7 @@ jobs:
         with:
           gradle-version: "9.9.4"
       - name: Test core and build Compose demo
-        run: gradle --no-daemon clean :engine-core:test :demo-android:assembleDebug
+        run: gradle --no-daemon --console=plain --info clean :engine-core:test :demo-android:assembleDebug
       - name: Run demo and collect screenshot and runtime metrics
         uses: reactivecircus/android-emulator-runner@v2
         with:
