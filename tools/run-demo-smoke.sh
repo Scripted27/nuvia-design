@@ -173,11 +173,18 @@ P50_LINE="$(grep -m1 '^50th percentile:' artifacts/gfxinfo.txt || true)"
 P90_LINE="$(grep -m1 '^90th percentile:' artifacts/gfxinfo.txt || true)"
 P95_LINE="$(grep -m1 '^95th percentile:' artifacts/gfxinfo.txt || true)"
 GPU_POLICY_LINE="$(grep -m1 'GPU Context timeout:' artifacts/gfxinfo.txt || true)"
+GPU_HISTOGRAM_LINE="$(grep -m1 '^GPU HISTOGRAM:' artifacts/gfxinfo.txt || true)"
+GPU_OVER_25MS="$(printf '%s\n' "$GPU_HISTOGRAM_LINE" | sed -n 's/.* 4950ms=\\([0-9][0-9]*\\).*/\\1/p')"
+SLOW_UI_LINE="$(grep -m1 '^Number Slow UI thread:' artifacts/gfxinfo.txt || true)"
+SLOW_DRAW_LINE="$(grep -m1 '^Number Slow issue draw commands:' artifacts/gfxinfo.txt || true)"
+DEADLINE_LINE="$(grep -m1 '^Number Frame deadline missed:' artifacts/gfxinfo.txt || true)"
 {
   printf 'total_frames=%s\n' "$FRAME_COUNT"
   printf 'janky_frames=%s\n' "${JANK_LINE#Janky frames: }"
   printf '%s\n' "$P50_LINE" "$P90_LINE" "$P95_LINE"
   printf 'gpu_context_timeout_policy_field=%s (configuration field; not a timeout event count)\n' "${GPU_POLICY_LINE#GPU Context timeout: }"
+  printf 'gpu_frames_over_25ms=%s\n' "${GPU_OVER_25MS:-missing}"
+  printf '%s\n' "$SLOW_UI_LINE" "$SLOW_DRAW_LINE" "$DEADLINE_LINE"
 } > artifacts/gfxinfo-summary.txt
 adb shell getprop ro.build.version.sdk > artifacts/api-level.txt
 echo "Demo launch, foreground, 1280x720 screenshot, startup timing, PSS and post-interaction gfxinfo checks passed."
