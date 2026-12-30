@@ -2,7 +2,6 @@ name: engine-core
 
 on:
   pull_request:
-    branches: [main]
   push:
     branches: ["feat/**"]
 
@@ -14,19 +13,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  test-and-demo:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.9.4"
-      - name: Run core tests
-        run: gradle --no-daemon clean test
+      - name: Test core and build Compose demo
+        run: gradle --no-daemon clean :engine-core:test :demo-android:assembleDebug
+      - name: Run demo and collect screenshot and runtime metrics
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          script: |
+            mkdir -p artifacts
+            adb install demo-android/build/outputs/apk/debug/demo-android-debug.apk
+            adb shell am force-stop dev.nuvia.design.demo
+            adb shell am start -W -n dev.nuvia.design.demo/.MainActivity | tee artifacts/startup.txt
+            sleep 8
+            adb shell input keyevent 22
+            adb shell input keyevent 22
+            adb shell input keyevent 22
+            sleep 2
+            adb exec-out screencap -p > artifacts/compose-demo.png
+            adb shell dumpsys meminfo dev.nuvia.design.demo > artifacts/meminfo.txt
+            adb shell dumpsys gfxinfo dev.nuvia.design.demo > artifacts/gfxinfo.txt
+            adb shell getprop ro.build.version.sdk > artifacts/api-level.txt
+      - name: Upload demo evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compose-demo-evidence
+          path: artifacts/
+          if-no-files-found: warn
