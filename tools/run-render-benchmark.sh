@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 PACKAGE="${PACKAGE:-io.nuvia.design.demo}"
-EVENTS="${BENCHMARK_EVENTS:-720}"
+EVENTS="${BENCHMARK_EVENTS:-2400}"
 INTERVAL="${BENCHMARK_INTERVAL_SECONDS:-0.02}"
 mkdir -p artifacts
 adb shell pidof "$PACKAGE" >/dev/null
