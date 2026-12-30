@@ -59,6 +59,7 @@ private fun EngineDemoApp() {
                 .background(Brush.linearGradient(listOf(Ink, Color(0xFF101D32), Color(0xFF17283C))))
                 .padding(horizontal = 42.dp, vertical = 30.dp)
         ) {
+            val availableWidth = maxWidth
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween) {
@@ -122,7 +123,7 @@ private fun EngineDemoApp() {
                             FeatureCard("PRÉCHARGEMENT", "Budget borné", "Voisins adjacents", Modifier.weight(1f))
                         }
                     }
-                    Surface(Modifier.width((maxWidth * 0.39f).coerceAtMost(tokens.menus.widthDp.dp)).fillMaxHeight(),
+                    Surface(Modifier.width((availableWidth * 0.39f).coerceAtMost(tokens.menus.widthDp.dp)).fillMaxHeight(),
                         color = Panel.copy(alpha = 0.96f), shape = RoundedCornerShape(tokens.menus.cornerRadiusDp.dp),
                         tonalElevation = 8.dp) {
                         Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
