@@ -153,6 +153,19 @@ if (width, height) != (1280, 720):
 PY
 adb logcat -d -t 12000 > artifacts/interaction-logcat.txt
 cp artifacts/interaction-logcat.txt artifacts/logcat.txt
+# Preserve app-process renderer diagnostics separately from system-wide noise.
+adb logcat -d --pid="$PID" > artifacts/app-logcat.txt
+{
+  grep -Ei 'EGL_emulation.*app_time_stats|HWUI.*Davey|Choreographer.*Skipped|QueueBufferDuration|Failed to initialize|OpenGLRenderer' artifacts/app-logcat.txt || true
+} > artifacts/renderer-diagnostics.txt
+{
+  printf 'ro.hardware.egl='
+  adb shell getprop ro.hardware.egl | tr -d '\\r'
+  printf 'debug.hwui.renderer='
+  adb shell getprop debug.hwui.renderer | tr -d '\\r'
+  printf 'ro.opengles.version='
+  adb shell getprop ro.opengles.version | tr -d '\\r'
+} > artifacts/renderer-profile.txt
 if grep -Eiq "ANR in .*${PACKAGE}|FATAL EXCEPTION.*${PACKAGE}|Process: ${PACKAGE}" artifacts/logcat.txt; then
   echo "ANR or fatal exception detected in the demo process." >&2
   exit 1
@@ -174,7 +187,7 @@ P90_LINE="$(grep -m1 '^90th percentile:' artifacts/gfxinfo.txt || true)"
 P95_LINE="$(grep -m1 '^95th percentile:' artifacts/gfxinfo.txt || true)"
 GPU_POLICY_LINE="$(grep -m1 'GPU Context timeout:' artifacts/gfxinfo.txt || true)"
 GPU_HISTOGRAM_LINE="$(grep -m1 '^GPU HISTOGRAM:' artifacts/gfxinfo.txt || true)"
-GPU_OVER_25MS="$(printf '%s\n' "$GPU_HISTOGRAM_LINE" | grep -oE '4950ms=[0-9]+' | cut -d= -f2 || true)"
+GPU_4950_BUCKET="$(printf '%s\n' "$GPU_HISTOGRAM_LINE" | grep -oE '4950ms=[0-9]+' | cut -d= -f2 || true)"
 SLOW_UI_LINE="$(grep -m1 '^Number Slow UI thread:' artifacts/gfxinfo.txt || true)"
 SLOW_DRAW_LINE="$(grep -m1 '^Number Slow issue draw commands:' artifacts/gfxinfo.txt || true)"
 DEADLINE_LINE="$(grep -m1 '^Number Frame deadline missed:' artifacts/gfxinfo.txt || true)"
@@ -183,7 +196,7 @@ DEADLINE_LINE="$(grep -m1 '^Number Frame deadline missed:' artifacts/gfxinfo.txt
   printf 'janky_frames=%s\n' "${JANK_LINE#Janky frames: }"
   printf '%s\n' "$P50_LINE" "$P90_LINE" "$P95_LINE"
   printf 'gpu_context_timeout_policy_field=%s (configuration field; not a timeout event count)\n' "${GPU_POLICY_LINE#GPU Context timeout: }"
-  printf 'gpu_frames_over_25ms=%s\n' "${GPU_OVER_25MS:-missing}"
+  printf 'gpu_frames_in_4950ms_overflow_bucket=%s (capped histogram bucket; not a literal measured duration)\n' "${GPU_4950_BUCKET:-missing}"
   printf '%s\n' "$SLOW_UI_LINE" "$SLOW_DRAW_LINE" "$DEADLINE_LINE"
 } > artifacts/gfxinfo-summary.txt
 adb shell getprop ro.build.version.sdk > artifacts/api-level.txt
