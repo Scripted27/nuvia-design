@@ -47,54 +47,7 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096
           script: |
-            set -euo pipefail
-            PKG=dev.nuvia.design.demo
-            mkdir -p artifacts
-            adb wait-for-device
-            adb install demo-android/build/outputs/apk/debug/demo-android-debug.apk
-            adb shell am force-stop "$PKG"
-            START_OUTPUT="$(adb shell am start -W -n "$PKG/.MainActivity" 2>&1 | tr -d '\r')"
-            printf '%s\n' "$START_OUTPUT" | tee artifacts/startup.txt
-            if printf '%s\n' "$START_OUTPUT" | grep -q "Status: timeout"; then
-              adb logcat -d -t 5000 > artifacts/logcat.txt || true
-              echo "Activity launch timed out; refusing to publish a successful smoke result."
-              exit 1
-            fi
-            if ! printf '%s\n' "$START_OUTPUT" | grep -q "Status: ok"; then
-              adb logcat -d -t 5000 > artifacts/logcat.txt || true
-              echo "Activity Manager did not confirm a successful launch."
-              exit 1
-            fi
-            sleep 5
-            PID="$(adb shell pidof "$PKG" | tr -d '\r')"
-            test -n "$PID"
-            ACTIVITY_STATE="$(adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' || true)"
-            printf '%s\n' "$ACTIVITY_STATE" > artifacts/activity-state.txt
-            if ! printf '%s\n' "$ACTIVITY_STATE" | grep -q "$PKG"; then
-              echo "Demo is not the resumed foreground activity."
-              exit 1
-            fi
-            adb shell dumpsys gfxinfo "$PKG" reset
-            adb shell input keyevent 22
-            adb shell input keyevent 22
-            adb shell input keyevent 22
-            sleep 3
-            adb exec-out screencap -p > artifacts/compose-demo.png
-            test -s artifacts/compose-demo.png
-            adb logcat -d -t 5000 > artifacts/logcat.txt
-            if grep -Eiq 'ANR in|am_anr' artifacts/logcat.txt; then
-              echo "ANR detected during demo smoke run."
-              exit 1
-            fi
-            adb shell dumpsys -t 30 meminfo "$PID" > artifacts/meminfo.txt
-            if grep -q 'DUMP TIMEOUT' artifacts/meminfo.txt; then
-              echo "Memory dump timed out; refusing to publish incomplete memory metrics."
-              exit 1
-            fi
-            adb shell dumpsys gfxinfo "$PKG" > artifacts/gfxinfo.txt
-            adb shell getprop ro.build.version.sdk > artifacts/api-level.txt
-            adb shell wm size > artifacts/display-size.txt
-            adb shell wm density > artifacts/display-density.txt
+            bash tools/run-demo-smoke.sh
       - name: Upload demo evidence
         if: always()
         uses: actions/upload-artifact@v4
