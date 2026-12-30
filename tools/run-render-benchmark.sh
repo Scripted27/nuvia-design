@@ -26,9 +26,10 @@ from pathlib import Path
 lines = Path("artifacts/benchmark-framestats.txt").read_text(errors="replace").splitlines()
 header = next((i for i, line in enumerate(lines) if "IntendedVsync" in line and "FrameCompleted" in line), None)
 if header is None: raise SystemExit("framestats CSV header missing")
-# Keep only the CSV profile section; dumpsys may append a second marker.\nend = next((i for i in range(header + 1, len(lines)) if lines[i].strip() == "---PROFILEDATA---"), len(lines))
+# Keep only the CSV profile section; dumpsys may append a second marker.
+end_index = next((i for i in range(header + 1, len(lines)) if lines[i].strip() == "---PROFILEDATA---"), len(lines))
 durations = []
-for row in csv.DictReader(io.StringIO("\n".join(lines[header:end]))):
+for row in csv.DictReader(io.StringIO("\n".join(lines[header:end_index]))):
     try:
         start, end = int(row["IntendedVsync"]), int(row["FrameCompleted"])
         flags = int(row.get("Flags", "0") or 0)
