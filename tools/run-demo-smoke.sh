@@ -165,9 +165,9 @@ P90_LINE="$(grep -m1 '^90th percentile:' artifacts/gfxinfo.txt || true)"
 P95_LINE="$(grep -m1 '^95th percentile:' artifacts/gfxinfo.txt || true)"
 GPU_TIMEOUT_LINE="$(grep -m1 'GPU Context timeout:' artifacts/gfxinfo.txt || true)"
 {
-  printf 'total_frames=%s\\n' "$FRAME_COUNT"
-  printf 'janky_frames=%s\\n' "${JANK_LINE#Janky frames: }"
-  printf '%s\\n' "$P50_LINE" "$P90_LINE" "$P95_LINE" "$GPU_TIMEOUT_LINE"
+  printf 'total_frames=%s\n' "$FRAME_COUNT"
+  printf 'janky_frames=%s\n' "${JANK_LINE#Janky frames: }"
+  printf '%s\n' "$P50_LINE" "$P90_LINE" "$P95_LINE" "$GPU_TIMEOUT_LINE"
 } > artifacts/gfxinfo-summary.txt
 adb shell getprop ro.build.version.sdk > artifacts/api-level.txt
 echo "Demo launch, foreground, 1280x720 screenshot, startup timing, PSS and post-interaction gfxinfo checks passed."
