@@ -1,4 +1,4 @@
-package dev.nuvia.design.core
+package io.nuvia.design.core
 
 enum class TabFocusPolicy {
     /** Focus changes the selected tab immediately; OK remains for content actions. */

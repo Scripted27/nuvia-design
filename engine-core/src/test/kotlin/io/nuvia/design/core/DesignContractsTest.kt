@@ -1,4 +1,4 @@
-package dev.nuvia.design.core
+package io.nuvia.design.core
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

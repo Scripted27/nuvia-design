@@ -1,4 +1,4 @@
-package dev.nuvia.design.core
+package io.nuvia.design.core
 
 enum class NavigationDirection { FORWARD, BACKWARD }
 

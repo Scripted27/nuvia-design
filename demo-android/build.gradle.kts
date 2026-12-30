@@ -3,10 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
-    namespace = "dev.nuvia.design.demo"
+    namespace = "io.nuvia.design.demo"
     compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
-        applicationId = "dev.nuvia.design.demo"
+        applicationId = "io.nuvia.design.demo"
         minSdk = 24
         targetSdk = 36
         versionCode = 1

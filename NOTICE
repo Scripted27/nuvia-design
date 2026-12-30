@@ -1,0 +1,34 @@
+THIRD-PARTY COMPONENTS / COMPOSANTS TIERS
+
+Copyright and license notices for third-party components are governed by
+the applicable upstream projects and package metadata. This repository
+does not intentionally vendor third-party source code or binary libraries.
+
+The Android demonstration resolves third-party build/runtime dependencies
+through Gradle/Maven, including Kotlin, Android Gradle Plugin, AndroidX
+Activity Compose, Jetpack Compose Material 3, Compose UI tooling preview,
+and Compose UI tooling. Their respective upstream copyright notices and
+licenses remain applicable and are not replaced by the proprietary license
+in this repository.
+
+For a distributed build, retain and provide the notices and license texts
+required by each resolved dependency, including transitive dependencies.
+The resolved dependency graph and the corresponding upstream metadata are
+the source of truth for the exact versions and notices included in a build.
+
+Les avis de copyright et licences des composants tiers restent régis par
+les projets amont et les métadonnées des paquets. Ce dépôt n'intègre pas
+volontairement de code source ni de bibliothèques binaires tierces.
+
+La démonstration Android résout ses dépendances de compilation et
+d'exécution via Gradle/Maven, notamment Kotlin, Android Gradle Plugin,
+AndroidX Activity Compose, Jetpack Compose Material 3, Compose UI tooling
+preview et Compose UI tooling. Leurs avis de copyright et licences amont
+restent applicables et ne sont pas remplacés par la licence propriétaire
+du présent dépôt.
+
+Pour toute distribution d'un build, conserver et fournir les avis et textes
+de licence exigés par chaque dépendance résolue, y compris les dépendances
+transitives. Le graphe de dépendances résolu et les métadonnées amont
+correspondantes font foi pour déterminer les versions et avis inclus dans
+un build.

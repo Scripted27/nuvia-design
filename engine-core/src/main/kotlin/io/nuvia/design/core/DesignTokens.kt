@@ -1,4 +1,4 @@
-package dev.nuvia.design.core
+package io.nuvia.design.core
 
 /**
  * Platform-neutral design values. Android/Compose adapters translate these values

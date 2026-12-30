@@ -1,4 +1,4 @@
-package dev.nuvia.design.core
+package io.nuvia.design.core
 
 /**
  * Effect intent is explicit and independent of renderer capability.

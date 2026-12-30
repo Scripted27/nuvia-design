@@ -4,18 +4,20 @@ PROPRIETARY LICENSE — ALL RIGHTS RESERVED
 Copyright © 2026 Imad Ismail. Tous droits réservés.
 Copyright © 2026 Imad Ismail. All rights reserved.
 
-VERSION FRANÇAISE
+VERSION FRANÇAISE — VERSION FAISANT FOI
 
-1. Absence de concession de droits
+1. Titularité et absence de concession de droits
 Le présent dépôt et l'ensemble de son contenu, notamment le code source,
 les fichiers de conception, la documentation, les ressources et les éléments
-associés (ci-après le « Logiciel »), sont la propriété de leur titulaire
-de droits. Sauf accord écrit préalable signé par le titulaire des droits,
+associés (ci-après le « Logiciel »), sont protégés par les droits de propriété
+intellectuelle et demeurent la propriété de leur titulaire, Imad Ismail,
+sous réserve des droits de tiers expressément identifiés dans le fichier
+NOTICE. Sauf accord écrit préalable signé par le titulaire des droits,
 aucun droit, licence ou autorisation n'est accordé, expressément ou
 implicitement, par la publication, la consultation, le téléchargement ou
 l'accès à ce dépôt.
 
-2. Utilisations interdites sans autorisation écrite préalable
+2. Utilisations soumises à autorisation préalable
 Sans l'accord écrit préalable du titulaire des droits, il est interdit
 d'utiliser, d'exécuter, de copier, de reproduire, de modifier, d'adapter,
 de traduire, de créer des œuvres dérivées, de distribuer, de publier,
@@ -25,40 +27,85 @@ ou partie du Logiciel, ou de permettre à un tiers de le faire.
 3. Consultation du dépôt public
 Le caractère public du dépôt autorise uniquement sa consultation via la
 plateforme d'hébergement. Cette accessibilité ne confère aucun droit
-d'utilisation, de reproduction, de modification, de distribution,
+d'utilisation, d'exécution, de reproduction, de modification, de distribution,
 d'exploitation commerciale ou autre droit de propriété intellectuelle.
+Le téléchargement technique imposé par la plateforme pour consulter le
+contenu ne constitue pas une autorisation d'exploiter le Logiciel.
 
-4. Contributions
+4. Rétro-ingénierie
+Dans les limites permises par la loi applicable, il est interdit, sans accord
+écrit préalable, de désassembler, décompiler, effectuer de l'ingénierie
+inverse, tenter de reconstituer le code source ou contourner les mécanismes
+techniques du Logiciel. Aucune stipulation ne limite les exceptions qui
+ne peuvent légalement être écartées.
+
+5. Composants et avis de tiers
+Les composants tiers éventuellement identifiés dans le fichier NOTICE
+restent soumis à leurs licences, avis de copyright et conditions propres.
+Le présent texte ne remplace ni ne modifie ces licences et ne confère aucun
+droit supplémentaire sur ces composants. Les droits sur les éléments
+originaux du Logiciel restent soumis à la présente licence. Tout avis de
+tiers applicable doit être conservé avec le composant concerné.
+
+6. Contributions
 Aucune contribution, proposition de modification, pull request ou autre
 soumission ne confère de droit sur le Logiciel. Les contributions ne sont
 acceptées et intégrées que dans le cadre d'un accord écrit préalable avec
 le titulaire des droits, définissant expressément les droits et conditions
 applicables à ces contributions. La soumission d'une contribution ne vaut
-pas, à elle seule, acceptation d'un tel accord.
+pas, à elle seule, acceptation d'un tel accord ni cession de droits.
 
-5. Absence de garantie
+7. Absence de garantie
 Le Logiciel est fourni « en l'état » et « selon disponibilité », sans
 garantie d'aucune sorte, expresse ou implicite, dans les limites permises
 par la loi applicable. Cela inclut notamment toute garantie de qualité
 marchande, d'adéquation à un usage particulier, d'absence de contrefaçon,
 de fonctionnement continu, de sécurité ou d'exactitude.
 
-6. Réserve des droits
+8. Limitation de responsabilité
+Dans les limites maximales autorisées par la loi applicable, le titulaire
+des droits ne pourra être tenu responsable d'aucun dommage direct ou
+indirect, accessoire, spécial, consécutif, exemplaire ou punitif, ni d'aucune
+perte de données, de bénéfices, de revenus, d'activité, d'opportunité,
+d'interruption de service ou d'atteinte à la sécurité, quelle qu'en soit
+la cause juridique, même s'il a été informé de la possibilité de tels
+dommages. Si une responsabilité ne peut légalement être exclue, elle sera
+limitée au montant effectivement payé, le cas échéant, pour l'autorisation
+écrite concernée au cours des douze mois précédant le fait générateur.
+Aucune disposition n'exclut une responsabilité qui ne peut l'être en vertu
+d'une règle impérative.
+
+9. Divisibilité
+Si une disposition de la présente licence est jugée invalide, illégale ou
+inapplicable, elle sera limitée au minimum nécessaire ou écartée, et les
+autres dispositions conserveront leur plein effet.
+
+10. Demandes d'autorisation et contact
+Toute demande d'autorisation écrite doit être adressée au titulaire des
+droits via le compte GitHub « Scripted27 » (message privé sur GitHub).
+Aucune demande n'est acceptée tacitement. Seul un accord écrit préalable
+émanant du titulaire des droits et définissant précisément le périmètre,
+la durée et les conditions de l'autorisation peut accorder des droits.
+
+11. Réserve des droits et langue
 Tous les droits qui ne sont pas expressément accordés par un accord écrit
-préalable restent réservés au titulaire des droits. Toute autorisation
-éventuelle est limitée aux termes explicites de cet accord.
+préalable restent réservés au titulaire des droits. En cas de divergence
+d'interprétation entre les versions française et anglaise, la version
+française prévaut.
 
 ENGLISH VERSION
 
-1. No grant of rights
+1. Ownership and no grant of rights
 This repository and all of its contents, including source code, design
 files, documentation, resources, and related materials (the "Software"),
-are the property of their rights holder. Unless the rights holder has
-given prior written permission, no right, license, or authorization is
-granted, whether expressly or by implication, by the publication,
-viewing, downloading, or access to this repository.
+are protected by intellectual property rights and remain the property of
+their rights holder, Imad Ismail, subject to third-party rights expressly
+identified in the NOTICE file. Unless the rights holder has given prior
+written permission, no right, license, or authorization is granted,
+whether expressly or by implication, by publication, viewing, downloading,
+or access to this repository.
 
-2. Uses prohibited without prior written permission
+2. Uses requiring prior permission
 Without the rights holder's prior written permission, no person may use,
 run, copy, reproduce, modify, adapt, translate, create derivative works
 from, distribute, publish, transmit, sublicense, commercialize, or sell
@@ -67,25 +114,67 @@ any part of the Software, or permit any third party to do so.
 3. Public repository access
 The public status of this repository permits viewing it through its
 hosting platform only. Such accessibility does not grant any right to
-use, reproduce, modify, distribute, commercially exploit, or otherwise
-exercise rights in the Software or any associated intellectual property.
+use, run, reproduce, modify, distribute, commercially exploit, or
+otherwise exercise rights in the Software or associated intellectual
+property. Technical downloading required by the hosting platform for
+viewing does not constitute permission to exploit the Software.
 
-4. Contributions
+4. Reverse engineering
+To the fullest extent permitted by applicable law, no person may, without
+prior written permission, disassemble, decompile, reverse engineer,
+attempt to derive the source code of, or circumvent technical protections
+of the Software. Nothing in this clause restricts exceptions that cannot
+lawfully be waived.
+
+5. Third-party components and notices
+Any third-party components identified in the NOTICE file remain subject
+to their own licenses, copyright notices, and terms. This license neither
+replaces nor modifies those licenses and grants no additional rights to
+such components. Rights in the Software's original materials remain
+subject to this proprietary license. Applicable third-party notices must
+be retained with the relevant component.
+
+6. Contributions
 No contribution, proposed change, pull request, or other submission grants
 any rights in the Software. Contributions may be accepted and incorporated
 only under a prior written agreement with the rights holder that expressly
 defines the rights and conditions applicable to those contributions.
 Submitting a contribution does not, by itself, constitute acceptance of
-such an agreement.
+such an agreement or an assignment of rights.
 
-5. Disclaimer of warranty
+7. Disclaimer of warranty
 The Software is provided "AS IS" and "AS AVAILABLE", without warranties
 of any kind, express or implied, to the fullest extent permitted by
 applicable law. This includes, without limitation, warranties of
 merchantability, fitness for a particular purpose, non-infringement,
 uninterrupted operation, security, or accuracy.
 
-6. Reservation of rights
+8. Limitation of liability
+To the maximum extent permitted by applicable law, the rights holder
+shall not be liable for any direct, indirect, incidental, special,
+consequential, exemplary, or punitive damages, or for loss of data,
+profits, revenue, business, opportunity, service interruption, or
+security incidents, however caused and under any theory of liability,
+even if advised of the possibility of such damages. If liability cannot
+lawfully be excluded, it shall be limited to the amount actually paid,
+if any, for the relevant written permission during the twelve months
+preceding the event giving rise to the claim. Nothing excludes liability
+that cannot be excluded under mandatory law.
+
+9. Severability
+If any provision of this license is held invalid, unlawful, or
+unenforceable, it shall be limited to the minimum extent necessary or
+severed, and the remaining provisions shall remain in full force and effect.
+
+10. Permission requests and contact
+Requests for written permission must be sent to the rights holder through
+the GitHub account "Scripted27" (GitHub private message). No request is
+accepted by silence or implication. Only a prior written agreement issued
+by the rights holder and specifying the scope, duration, and conditions
+of permission may grant rights.
+
+11. Reservation of rights and language
 All rights not expressly granted under a prior written agreement are
-reserved by the rights holder. Any permission granted is limited strictly
-to the express terms of that written agreement.
+reserved by the rights holder. In the event of any discrepancy in
+interpretation between the French and English versions, the French
+version shall prevail.
