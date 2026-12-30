@@ -48,15 +48,20 @@ private fun EngineDemoApp() {
         var selected by remember { mutableIntStateOf(0) }
         var focused by remember { mutableIntStateOf(0) }
         var theme by remember { mutableStateOf(ThemeMode.DARK) }
-        val tabs = listOf("Accueil", "Bibliothèque", "Découvrir", "Réglages")
-        val tokens = DesignTokens(
-            icons = IconTokens(iconSize, IconShape.ROUNDED),
-            menus = MenuTokens(620f, 640f, corner),
-            themeMode = theme
-        )
+        val tabs = remember { listOf("Accueil", "Bibliothèque", "Découvrir", "Réglages") }
+        val tokens = remember(iconSize, corner, theme) {
+            DesignTokens(
+                icons = IconTokens(iconSize, IconShape.ROUNDED),
+                menus = MenuTokens(620f, 640f, corner),
+                themeMode = theme
+            )
+        }
+        val backgroundBrush = remember {
+            Brush.linearGradient(listOf(Ink, Color(0xFF101D32), Color(0xFF17283C)))
+        }
         BoxWithConstraints(
             Modifier.fillMaxSize()
-                .background(Brush.linearGradient(listOf(Ink, Color(0xFF101D32), Color(0xFF17283C))))
+                .background(backgroundBrush)
                 .padding(horizontal = 42.dp, vertical = 30.dp)
         ) {
             val availableWidth = maxWidth
