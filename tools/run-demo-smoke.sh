@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 PACKAGE="dev.nuvia.design.demo"
-ACTIVITY="\${PACKAGE}/.MainActivity"
+ACTIVITY="${PACKAGE}/.MainActivity"
 APK="demo-android/build/outputs/apk/debug/demo-android-debug.apk"
 mkdir -p artifacts
 adb wait-for-device
@@ -76,7 +76,7 @@ sleep 4
 adb exec-out screencap -p > artifacts/compose-demo.png
 test -s artifacts/compose-demo.png
 adb logcat -d -t 12000 > artifacts/logcat.txt
-if grep -Eiq "ANR in .*\${PACKAGE}|FATAL EXCEPTION.*\${PACKAGE}|Process: \${PACKAGE}" artifacts/logcat.txt; then
+if grep -Eiq "ANR in .*${PACKAGE}|FATAL EXCEPTION.*${PACKAGE}|Process: ${PACKAGE}" artifacts/logcat.txt; then
   echo "ANR or fatal exception detected in the demo process." >&2
   exit 1
 fi
