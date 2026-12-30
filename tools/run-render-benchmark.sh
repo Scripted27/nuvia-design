@@ -35,17 +35,17 @@ durations.sort()
 if len(durations) < 300: raise SystemExit(f"Need >=300 valid completed frames; got {len(durations)}")
 def pct(p): return durations[round((len(durations)-1)*p)]
 jank = sum(x > 16.6667 for x in durations)
-out = ("benchmark=continuous sustained D-pad focus navigation\\n"
-       "renderer_scope=GitHub Actions API 35 AOSP emulator; SwiftShader software renderer only\\n"
-       "warmup=excluded (5 seconds plus four directional focus events)\\n"
-       f"valid_completed_frames={len(durations)}\\n"
-       f"janky_over_16_67ms={jank}\\n"
-       f"janky_percent={jank/len(durations)*100:.2f}\\n"
-       f"p50_frame_ms={pct(.50):.3f}\\n"
-       f"p90_frame_ms={pct(.90):.3f}\\n"
-       f"p95_frame_ms={pct(.95):.3f}\\n"
-       f"max_frame_ms={max(durations):.3f}\\n"
-       "source=raw framestats IntendedVsync to FrameCompleted; Flags=0\\n")
+out = ("benchmark=continuous sustained D-pad focus navigation\n"
+       "renderer_scope=GitHub Actions API 35 AOSP emulator; SwiftShader software renderer only\n"
+       "warmup=excluded (5 seconds plus four directional focus events)\n"
+       f"valid_completed_frames={len(durations)}\n"
+       f"janky_over_16_67ms={jank}\n"
+       f"janky_percent={jank/len(durations)*100:.2f}\n"
+       f"p50_frame_ms={pct(.50):.3f}\n"
+       f"p90_frame_ms={pct(.90):.3f}\n"
+       f"p95_frame_ms={pct(.95):.3f}\n"
+       f"max_frame_ms={max(durations):.3f}\n"
+       "source=raw framestats IntendedVsync to FrameCompleted; Flags=0\n")
 Path("artifacts/benchmark-measurements.txt").write_text(out, encoding="utf-8")
 print(out)
 PY
