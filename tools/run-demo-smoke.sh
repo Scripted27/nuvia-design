@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-PACKAGE="dev.nuvia.design.demo"
+PACKAGE="io.nuvia.design.demo"
 ACTIVITY="${PACKAGE}/.MainActivity"
 APK="demo-android/build/outputs/apk/debug/demo-android-debug.apk"
 mkdir -p artifacts
