@@ -46,20 +46,24 @@ if [ "$INSTALLED" -ne 1 ]; then
   exit 1
 fi
 adb shell am force-stop "$PACKAGE" || true
-# am start -W may time out on the hosted software-rendered emulator while the
-# activity is still starting. Verify the process and resumed activity directly.
+# Measure cold launch on the runner's monotonic clock, ending only when the
+# process, resumed activity and focused app window are all observable.
+START_NS="$(date +%s%N)"
 adb shell am start -n "$ACTIVITY" 2>&1 | tee artifacts/startup.txt
 PID=""
 FOREGROUND=""
 WINDOW_FOCUSED=""
-for attempt in $(seq 1 90); do
+for attempt in $(seq 1 720); do
   PID="$(adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' || true)"
   if [ -n "$PID" ]; then
     FOREGROUND="$(adb shell dumpsys activity activities 2>/dev/null | grep -E 'mResumedActivity|topResumedActivity' | grep -F "$PACKAGE" || true)"
     WINDOW_FOCUSED="$(adb shell dumpsys window 2>/dev/null | grep 'mCurrentFocus=' | grep -F "$PACKAGE" || true)"
-    if [ -n "$FOREGROUND" ] && [ -n "$WINDOW_FOCUSED" ]; then break; fi
+    if [ -n "$FOREGROUND" ] && [ -n "$WINDOW_FOCUSED" ]; then
+      END_NS="$(date +%s%N)"
+      break
+    fi
   fi
-  sleep 2
+  sleep 0.25
 done
 if [ -z "$PID" ] || [ -z "$FOREGROUND" ] || [ -z "$WINDOW_FOCUSED" ]; then
   adb logcat -d -t 16000 > artifacts/logcat.txt || true
@@ -68,6 +72,17 @@ if [ -z "$PID" ] || [ -z "$FOREGROUND" ] || [ -z "$WINDOW_FOCUSED" ]; then
   echo "Demo process, resumed activity and focused app window were not all confirmed within 180 seconds." >&2
   exit 1
 fi
+if [ -z "${END_NS:-}" ]; then
+  echo "Foreground readiness timestamp was not captured." >&2
+  exit 1
+fi
+STARTUP_MS="$(( (END_NS - START_NS) / 1000000 ))"
+{
+  printf 'measurement=host monotonic elapsed from am-start invocation to confirmed process+resumed-activity+focused-window\n'
+  printf 'startup_ms=%s\n' "$STARTUP_MS"
+  printf 'poll_interval_ms=250\n'
+  printf 'ready_condition=pidof + resumed activity + current focused window all contain %s\n' "$PACKAGE"
+} > artifacts/startup-metrics.txt
 printf 'pid=%s\n' "$PID" > artifacts/process.txt
 printf '%s\n' "$FOREGROUND" > artifacts/activity-state.txt
 printf '%s\n' "$WINDOW_FOCUSED" > artifacts/window-focus.txt
@@ -89,7 +104,9 @@ if [ -n "$SYSTEM_ANR_WINDOW" ] || [ -z "$WINDOW_FOCUSED" ]; then
   exit 1
 fi
 printf '%s\n' "$WINDOW_FOCUSED" > artifacts/window-focus.txt
-adb shell dumpsys gfxinfo "$PACKAGE" reset
+# gfxinfo reset prints the PRE-reset counters to stdout. Keep that separate
+# from the post-interaction sample so the two measurements cannot be confused.
+adb shell dumpsys gfxinfo "$PACKAGE" reset > artifacts/gfxinfo-reset.txt
 for key in 22 22 20 20 21 21 19 19; do
   adb shell input keyevent "$key"
   sleep 0.25
@@ -104,8 +121,23 @@ if [ -n "$SYSTEM_ANR_WINDOW" ] || [ -z "$WINDOW_FOCUSED" ]; then
   exit 1
 fi
 printf '%s\n' "$WINDOW_FOCUSED" > artifacts/window-focus.txt
+adb shell wm size > artifacts/display-size.txt
+adb shell wm density > artifacts/display-density.txt
 adb exec-out screencap -p > artifacts/compose-demo.png
 test -s artifacts/compose-demo.png
+python3 - <<'PY'
+import struct
+from pathlib import Path
+png = Path("artifacts/compose-demo.png").read_bytes()
+if len(png) < 24 or png[:8] != bytes([137, 80, 78, 71, 13, 10, 26, 10]) or png[12:16] != b"IHDR":
+    raise SystemExit("Screenshot is not a valid PNG with an IHDR header.")
+width, height = struct.unpack(">II", png[16:24])
+Path("artifacts/screenshot-dimensions.txt").write_text(
+    f"width={width}\nheight={height}\nbytes={len(png)}\n", encoding="utf-8"
+)
+if (width, height) != (1280, 720):
+    raise SystemExit(f"Screenshot dimensions must be 1280x720, got {width}x{height}.")
+PY
 adb logcat -d -t 12000 > artifacts/logcat.txt
 if grep -Eiq "ANR in .*${PACKAGE}|FATAL EXCEPTION.*${PACKAGE}|Process: ${PACKAGE}" artifacts/logcat.txt; then
   echo "ANR or fatal exception detected in the demo process." >&2
@@ -123,6 +155,4 @@ if ! [[ "$FRAME_COUNT" =~ ^[0-9]+$ ]] || [ "$FRAME_COUNT" -lt 5 ]; then
   exit 1
 fi
 adb shell getprop ro.build.version.sdk > artifacts/api-level.txt
-adb shell wm size > artifacts/display-size.txt
-adb shell wm density > artifacts/display-density.txt
-echo "Demo launch, foreground, screenshot, PSS and gfxinfo checks passed."
+echo "Demo launch, foreground, 1280x720 screenshot, startup timing, PSS and post-interaction gfxinfo checks passed."
