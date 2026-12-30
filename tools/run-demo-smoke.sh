@@ -104,19 +104,27 @@ if [ -n "$SYSTEM_ANR_WINDOW" ] || [ -z "$WINDOW_FOCUSED" ]; then
   exit 1
 fi
 printf '%s\n' "$WINDOW_FOCUSED" > artifacts/window-focus.txt
-# Warm up the Compose screen once before measuring the interaction sample.
+# Keep cold-start rendering diagnostics separate from the steady interaction sample.
+adb logcat -d -t 12000 > artifacts/startup-logcat.txt
+# Warm up Compose and allow the emulator's software renderer to settle.
 for key in 22 20 21 19; do
   adb shell input keyevent "$key"
+  sleep 0.30
+done
+sleep 3
+adb logcat -c
+# gfxinfo reset prints PRE-reset counters; this is deliberately not the measured sample.
+adb shell dumpsys gfxinfo "$PACKAGE" reset > artifacts/gfxinfo-reset.txt
+: > artifacts/interaction-events.txt
+# 24 deliberate D-pad events at 300 ms spacing provide a broader, repeatable sample.
+for round in 1 2 3; do
+  for key in 22 22 20 20 21 21 19 19; do
+    printf 'round=%s keycode=%s\\n' "$round" "$key" >> artifacts/interaction-events.txt
+    adb shell input keyevent "$key"
+    sleep 0.30
+  done
 done
 sleep 2
-# gfxinfo reset prints the PRE-reset counters to stdout. Keep that separate
-# from the post-interaction sample so the two measurements cannot be confused.
-adb shell dumpsys gfxinfo "$PACKAGE" reset > artifacts/gfxinfo-reset.txt
-for key in 22 22 20 20 21 21 19 19; do
-  adb shell input keyevent "$key"
-  sleep 0.25
-done
-sleep 4
 WINDOW_FOCUSED="$(adb shell dumpsys window 2>/dev/null | grep 'mCurrentFocus=' | grep -F "$PACKAGE" || true)"
 SYSTEM_ANR_WINDOW="$(adb shell dumpsys window 2>/dev/null | grep -F 'Application Not Responding' || true)"
 if [ -n "$SYSTEM_ANR_WINDOW" ] || [ -z "$WINDOW_FOCUSED" ]; then
@@ -143,7 +151,8 @@ Path("artifacts/screenshot-dimensions.txt").write_text(
 if (width, height) != (1280, 720):
     raise SystemExit(f"Screenshot dimensions must be 1280x720, got {width}x{height}.")
 PY
-adb logcat -d -t 12000 > artifacts/logcat.txt
+adb logcat -d -t 12000 > artifacts/interaction-logcat.txt
+cp artifacts/interaction-logcat.txt artifacts/logcat.txt
 if grep -Eiq "ANR in .*${PACKAGE}|FATAL EXCEPTION.*${PACKAGE}|Process: ${PACKAGE}" artifacts/logcat.txt; then
   echo "ANR or fatal exception detected in the demo process." >&2
   exit 1
@@ -163,7 +172,7 @@ JANK_LINE="$(grep -m1 '^Janky frames:' artifacts/gfxinfo.txt || true)"
 P50_LINE="$(grep -m1 '^50th percentile:' artifacts/gfxinfo.txt || true)"
 P90_LINE="$(grep -m1 '^90th percentile:' artifacts/gfxinfo.txt || true)"
 P95_LINE="$(grep -m1 '^95th percentile:' artifacts/gfxinfo.txt || true)"
-GPU_TIMEOUT_LINE="$(grep -m1 'GPU Context timeout:' artifacts/gfxinfo.txt || true)"
+GPU_POLICY_LINE="$(grep -m1 'GPU Context timeout:' artifacts/gfxinfo.txt || true)"
 {
   printf 'total_frames=%s\n' "$FRAME_COUNT"
   printf 'janky_frames=%s\n' "${JANK_LINE#Janky frames: }"
