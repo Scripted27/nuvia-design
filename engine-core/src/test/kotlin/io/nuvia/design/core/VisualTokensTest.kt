@@ -79,4 +79,49 @@ class VisualTokensTest {
         assertEquals(30f, custom.typography.titleSizeSp)
         assertEquals(ColorPalettes.light, custom.colorsFor(ThemeMode.SYSTEM, false))
     }
+    @Test
+    fun componentTokensProvideCentralizedTabAndPanelGeometry() {
+        val components = ComponentTokens()
+        assertEquals(18f, components.tabCornerRadiusDp)
+        assertEquals(4f, components.tabItemSpacingDp)
+        assertEquals(20f, components.tabHorizontalPaddingDp)
+        assertEquals(12f, components.tabVerticalPaddingDp)
+        assertEquals(1f, components.tabBorderWidthDp)
+        assertEquals(2f, components.tabFocusedBorderWidthDp)
+        assertEquals(1f, components.panelBorderWidthDp)
+        assertEquals(24f, components.panelContentPaddingDp)
+    }
+
+    @Test
+    fun componentTokensAllowClientOverrides() {
+        val components = ComponentTokens(
+            tabCornerRadiusDp = 22f,
+            tabItemSpacingDp = 8f,
+            tabHorizontalPaddingDp = 24f,
+            tabVerticalPaddingDp = 14f,
+            tabBorderWidthDp = 1.5f,
+            tabFocusedBorderWidthDp = 3f,
+            panelBorderWidthDp = 2f,
+            panelContentPaddingDp = 28f,
+        )
+        assertEquals(22f, components.tabCornerRadiusDp)
+        assertEquals(8f, components.tabItemSpacingDp)
+        assertEquals(24f, components.tabHorizontalPaddingDp)
+        assertEquals(14f, components.tabVerticalPaddingDp)
+        assertEquals(1.5f, components.tabBorderWidthDp)
+        assertEquals(3f, components.tabFocusedBorderWidthDp)
+        assertEquals(2f, components.panelBorderWidthDp)
+        assertEquals(28f, components.panelContentPaddingDp)
+    }
+
+    @Test
+    fun componentTokensRejectInvalidGeometry() {
+        assertFailsWith<IllegalArgumentException> { ComponentTokens(tabCornerRadiusDp = Float.NaN) }
+        assertFailsWith<IllegalArgumentException> { ComponentTokens(tabItemSpacingDp = -1f) }
+        assertFailsWith<IllegalArgumentException> { ComponentTokens(panelContentPaddingDp = Float.POSITIVE_INFINITY) }
+        assertFailsWith<IllegalArgumentException> {
+            ComponentTokens(tabBorderWidthDp = 2f, tabFocusedBorderWidthDp = 1f)
+        }
+    }
+
 }

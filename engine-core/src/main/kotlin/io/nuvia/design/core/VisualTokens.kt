@@ -92,6 +92,35 @@ data class TypographyTokens(
     }
 }
 
+/**
+ * Semantic geometry for shared Compose components. Values are dp by convention;
+ * engine-core intentionally keeps Android/Compose types out of the contract.
+ */
+data class ComponentTokens(
+    val tabCornerRadiusDp: Float = 18f,
+    val tabItemSpacingDp: Float = 4f,
+    val tabHorizontalPaddingDp: Float = 20f,
+    val tabVerticalPaddingDp: Float = 12f,
+    val tabBorderWidthDp: Float = 1f,
+    val tabFocusedBorderWidthDp: Float = 2f,
+    val panelBorderWidthDp: Float = 1f,
+    val panelContentPaddingDp: Float = 24f,
+) {
+    init {
+        val nonNegative = listOf(
+            tabCornerRadiusDp, tabItemSpacingDp, tabHorizontalPaddingDp,
+            tabVerticalPaddingDp, tabBorderWidthDp, panelBorderWidthDp,
+            panelContentPaddingDp,
+        )
+        require(nonNegative.all { it.isFinite() && it >= 0f }) {
+            "Component dimensions must be finite and non-negative."
+        }
+        require(tabFocusedBorderWidthDp.isFinite() && tabFocusedBorderWidthDp >= tabBorderWidthDp) {
+            "Focused tab border must be finite and at least as wide as the normal border."
+        }
+    }
+}
+
 /** Complete platform-neutral visual contract, independent from Android and Compose. */
 data class VisualTokens(
     val lightColors: ColorPaletteTokens = ColorPalettes.light,
@@ -99,6 +128,7 @@ data class VisualTokens(
     val spacing: SpacingTokens = SpacingTokens(),
     val typography: TypographyTokens = TypographyTokens(),
     val animation: AnimationTokens = AnimationTokens(),
+    val components: ComponentTokens = ComponentTokens(),
 ) {
     fun colorsFor(mode: ThemeMode, systemDark: Boolean): ColorPaletteTokens =
         when (mode) {

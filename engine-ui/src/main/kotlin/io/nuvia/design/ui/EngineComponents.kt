@@ -88,24 +88,26 @@ data class EngineTab(
 }
 
 data class EngineTabBarColors(
-    val container: Color = Color.Transparent,
-    val selectedContainer: Color = Color(0x2E78D7C2),
-    val focusedContainer: Color = Color(0x2E78D7C2),
-    val border: Color = Color(0xFF40536B),
-    val focusedBorder: Color = Color(0xFF78D7C2),
-    val content: Color = Color.White,
-    val selectedContent: Color = Color(0xFF78D7C2),
+    val container: Color,
+    val selectedContainer: Color,
+    val focusedContainer: Color,
+    val border: Color,
+    val focusedBorder: Color,
+    val content: Color,
+    val selectedContent: Color,
 )
 
 object EngineTabBarDefaults {
+    /** Resolve defaults from the active theme; callers may still override each role. */
+    @Composable
     fun colors(
         container: Color = Color.Transparent,
-        selectedContainer: Color = Color(0x2E78D7C2),
-        focusedContainer: Color = Color(0x2E78D7C2),
-        border: Color = Color(0xFF40536B),
-        focusedBorder: Color = Color(0xFF78D7C2),
-        content: Color = Color.White,
-        selectedContent: Color = Color(0xFF78D7C2),
+        selectedContainer: Color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f),
+        focusedContainer: Color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f),
+        border: Color = MaterialTheme.colorScheme.outline,
+        focusedBorder: Color = MaterialTheme.colorScheme.secondary,
+        content: Color = MaterialTheme.colorScheme.onSurface,
+        selectedContent: Color = MaterialTheme.colorScheme.secondary,
     ) = EngineTabBarColors(
         container, selectedContainer, focusedContainer, border,
         focusedBorder, content, selectedContent,
@@ -125,10 +127,10 @@ fun EngineTabBar(
     modifier: Modifier = Modifier,
     colors: EngineTabBarColors = EngineTabBarDefaults.colors(),
     visualTokens: VisualTokens = VisualTokens(),
-    itemSpacing: Dp = visualTokens.spacing.xs.dp,
-    shape: Shape = RoundedCornerShape(18.dp),
-    horizontalPadding: Dp = (visualTokens.spacing.lg + visualTokens.spacing.xs).dp,
-    verticalPadding: Dp = (visualTokens.spacing.sm + visualTokens.spacing.xs).dp,
+    itemSpacing: Dp = visualTokens.components.tabItemSpacingDp.dp,
+    shape: Shape = RoundedCornerShape(visualTokens.components.tabCornerRadiusDp.dp),
+    horizontalPadding: Dp = visualTokens.components.tabHorizontalPaddingDp.dp,
+    verticalPadding: Dp = visualTokens.components.tabVerticalPaddingDp.dp,
     fontSize: TextUnit = visualTokens.typography.bodySizeSp.sp,
     requestInitialFocus: Boolean = false,
     onTabFocus: (String) -> Unit = {},
@@ -197,7 +199,11 @@ fun EngineTabBar(
                     .clip(shape)
                     .background(container)
                     .border(
-                        width = if (focused) 2.dp else 1.dp,
+                        width = if (focused) {
+                            visualTokens.components.tabFocusedBorderWidthDp.dp
+                        } else {
+                            visualTokens.components.tabBorderWidthDp.dp
+                        },
                         color = if (focused) colors.focusedBorder else colors.border,
                         shape = shape,
                     )
@@ -229,9 +235,10 @@ fun EnginePanel(
     maxHeight: Dp = tokens.menus.heightDp.dp,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     borderColor: Color = MaterialTheme.colorScheme.outline,
+    borderWidth: Dp = visualTokens.components.panelBorderWidthDp.dp,
     shape: Shape = RoundedCornerShape(tokens.menus.cornerRadiusDp.dp),
     visualTokens: VisualTokens = VisualTokens(),
-    contentPadding: PaddingValues = PaddingValues(visualTokens.spacing.xl.dp),
+    contentPadding: PaddingValues = PaddingValues(visualTokens.components.panelContentPaddingDp.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     require(opacity.isFinite() && opacity in 0f..1f) { "Panel opacity must be within 0..1." }
@@ -241,7 +248,7 @@ fun EnginePanel(
             .heightIn(max = maxHeight)
             .clip(shape)
             .background(containerColor.copy(alpha = opacity))
-            .border(1.dp, borderColor, shape)
+            .border(borderWidth, borderColor, shape)
             .padding(contentPadding),
         content = content,
     )
