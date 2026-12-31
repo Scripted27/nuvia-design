@@ -4,7 +4,7 @@ Cette application est un consommateur TV séparé de `:engine-core`. Elle décla
 `LEANBACK_LAUNCHER`, n'exige pas d'écran tactile et utilise exclusivement
 Jetpack Compose pour son écran.
 
-La navigation au D-pad applique `TabNavigationPolicy.FOCUS_SELECT` depuis le
+La navigation au D-pad applique `TabFocusPolicy.FOCUS_SELECT` depuis le
 contrat portable du moteur. Les tokens d'icône/menu et le repli des effets sont
 également résolus depuis `:engine-core`.
 
