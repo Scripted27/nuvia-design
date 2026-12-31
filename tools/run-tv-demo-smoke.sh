@@ -14,10 +14,24 @@ if [ "$DEVICE_READY" -ne 1 ]; then
   exit 1
 fi
 test -s "$APK"
-timeout 20s adb shell pm list features | grep -Fq "android.software.leanback" || {
-  echo "The connected emulator does not expose the Android TV Leanback feature." >&2
+FEATURES=""
+LEANBACK_READY=0
+for attempt in $(seq 1 5); do
+  if FEATURES="$(timeout 20s adb shell pm list features 2>&1)" \
+      && printf '%s\n' "$FEATURES" | grep -Fq "android.software.leanback"; then
+    LEANBACK_READY=1
+    break
+  fi
+  adb devices -l >> artifacts/tv-adb-devices.txt 2>&1 || true
+  adb reconnect offline >/dev/null 2>&1 || true
+  sleep 2
+done
+printf '%s\n' "$FEATURES" > artifacts/tv-features.txt
+printf 'android_serial=%s\n' "${ANDROID_SERIAL:-adb-default}" > artifacts/tv-adb-serial.txt
+if [ "$LEANBACK_READY" -ne 1 ]; then
+  echo "Android TV Leanback feature was not confirmed after five ADB attempts; raw response saved in artifacts/tv-features.txt." >&2
   exit 1
-}
+fi
 timeout 120s adb install -r "$APK"
 adb logcat -c
 adb shell am force-stop "$PACKAGE" || true
@@ -27,6 +41,7 @@ grep -Fq 'Category: "android.intent.category.LEANBACK_LAUNCHER"' artifacts/tv-pa
   echo "Installed TV package does not expose its LEANBACK_LAUNCHER manifest category." >&2
   exit 1
 }
+TV_START_NS="$(python3 -c 'import time; print(time.monotonic_ns())')"
 timeout 45s adb shell am start -W -n "$PACKAGE/io.nuvia.design.tv.TvDemoActivity" > artifacts/tv-startup.txt 2>&1
 grep -Fq "Status: ok" artifacts/tv-startup.txt || {
   echo "Explicit Android TV activity launch did not succeed." >&2
@@ -56,7 +71,18 @@ if [ -z "$PID" ] || [ -z "$FOREGROUND" ] || [ -z "$WINDOW_FOCUSED" ]; then
   echo "Android TV demo did not reach a focused foreground window." >&2
   exit 1
 fi
-printf 'pid=%s\n' "$PID" > artifacts/tv-process.txt
+TV_END_NS="$(python3 -c 'import time; print(time.monotonic_ns())')"
+python3 - "$TV_START_NS" "$TV_END_NS" <<'PY'
+import sys
+from pathlib import Path
+elapsed = (int(sys.argv[2]) - int(sys.argv[1])) / 1_000_000
+Path("artifacts/tv-startup-measurement.txt").write_text(
+    f"host_monotonic_startup_ms={elapsed:.1f}\n"
+    "ready_condition=process + resumed activity + focused window\n",
+    encoding="utf-8",
+)
+PY
+printf 'pid=%s\n' "$PID" > artifacts/tv-process.txt"
 printf '%s\n' "$FOREGROUND" > artifacts/tv-activity-state.txt
 printf '%s\n' "$WINDOW_FOCUSED" > artifacts/tv-window-focus.txt
 sleep 3

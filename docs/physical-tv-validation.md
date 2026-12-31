@@ -23,10 +23,12 @@ Depuis la racine du dépôt moteur, avec un appareil déjà visible dans
 Le script refuse les émulateurs et les appareils sans caractéristique TV ou
 sans feature Leanback. Il ne modifie ni résolution ni densité de l'appareil.
 Il installe uniquement le démonstrateur autonome, vérifie le lancement,
-exerce le D-pad pendant un échantillon soutenu, puis collecte :
+exerce 480 changements D-pad gauche/droite espacés de 300 ms (cadence configurable), puis collecte :
 
 - au moins 300 frames valides et les snapshots framestats bruts ;
-- les percentiles frame-time et le taux de jank fournis par gfxinfo ;
+- les percentiles frame-time, le taux de jank, les compteurs d’input latency / slow draw / deadline missed fournis par gfxinfo ;
+- les durées de traversée UI, d’émission des commandes, puis de swap→complétion calculées depuis les framestats ;
+- les percentiles GPU explicitement marqués invalides lorsqu’Android renvoie le bucket sentinelle 4950 ms ;
 - la latence de complétion calculée depuis les framestats ;
 - le PSS/RSS, le démarrage, les propriétés matérielles et la capture PNG.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-for script in tools/run-render-benchmark.sh tools/run-tv-device-benchmark.sh; do
+for script in tools/run-render-benchmark.sh tools/run-tv-device-benchmark.sh tools/run-tv-demo-smoke.sh; do
   bash -n "$script"
   python3 - "$script" <<'PY'
 import re, sys

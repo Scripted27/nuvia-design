@@ -163,12 +163,28 @@ p50 = milliseconds(r"^50th percentile:\s*([0-9.]+)ms", "p50")
 p90 = milliseconds(r"^90th percentile:\s*([0-9.]+)ms", "p90")
 p95 = milliseconds(r"^95th percentile:\s*([0-9.]+)ms", "p95")
 
+def stage_percentiles(start_field, end_field):
+    values = sorted((int(row[end_field]) - int(row[start_field])) / 1e6
+                    for row in rows
+                    if row.get(start_field, "").isdigit()
+                    and row.get(end_field, "").isdigit()
+                    and int(row[end_field]) >= int(row[start_field]))
+    if not values:
+        raise SystemExit(f"No valid framestats for {start_field}->{end_field}.")
+    return pct(values, .50), pct(values, .90), pct(values, .95)
+traversal_p50, traversal_p90, traversal_p95 = stage_percentiles("PerformTraversalsStart", "DrawStart")
+issue_swap_p50, issue_swap_p90, issue_swap_p95 = stage_percentiles("IssueDrawCommandsStart", "SwapBuffers")
+swap_complete_p50, swap_complete_p90, swap_complete_p95 = stage_percentiles("SwapBuffers", "FrameCompleted")
+
 high_input_latency = integer(r"^Number High input latency:\s*(\d+)", "high input latency count")
 slow_draw_commands = integer(r"^Number Slow issue draw commands:\s*(\d+)", "slow issue draw commands count")
 deadline_missed = integer(r"^Number Frame deadline missed:\s*(\d+)", "frame deadline missed count")
-gpu_p50 = milliseconds(r"^50th gpu percentile:\s*([0-9.]+)ms", "GPU p50")
-gpu_p90 = milliseconds(r"^90th gpu percentile:\s*([0-9.]+)ms", "GPU p90")
-gpu_p95 = milliseconds(r"^95th gpu percentile:\s*([0-9.]+)ms", "GPU p95")
+gpu_p50_raw = milliseconds(r"^50th gpu percentile:\s*([0-9.]+)ms", "GPU p50")
+gpu_p90_raw = milliseconds(r"^90th gpu percentile:\s*([0-9.]+)ms", "GPU p90")
+gpu_p95_raw = milliseconds(r"^95th gpu percentile:\s*([0-9.]+)ms", "GPU p95")
+gpu_percentiles_valid = max(gpu_p50_raw, gpu_p90_raw, gpu_p95_raw) < 4950
+def gpu_label(value):
+    return f"{value:.3f}" if value < 4950 else "overflow_sentinel_4950ms"
 gpu_histogram = re.search(r"^GPU HISTOGRAM:.*?4950ms=(\d+)", summary, re.MULTILINE)
 gpu_overflow = int(gpu_histogram.group(1)) if gpu_histogram else 0
 event_count = sum(1 for line in (out / "input-events.txt").read_text().splitlines() if line.startswith("event="))
@@ -206,9 +222,19 @@ report = (
     f"gfxinfo_high_input_latency_frames={high_input_latency}\n"
     f"gfxinfo_slow_issue_draw_commands={slow_draw_commands}\n"
     f"gfxinfo_frame_deadline_missed={deadline_missed}\n"
-    f"gfxinfo_gpu_p50_ms={gpu_p50:.3f}\n"
-    f"gfxinfo_gpu_p90_ms={gpu_p90:.3f}\n"
-    f"gfxinfo_gpu_p95_ms={gpu_p95:.3f}\n"
+    f"gfxinfo_gpu_percentiles_valid={str(gpu_percentiles_valid).lower()}\n"
+    f"gfxinfo_gpu_p50_ms={gpu_label(gpu_p50_raw)}\n"
+    f"gfxinfo_gpu_p90_ms={gpu_label(gpu_p90_raw)}\n"
+    f"gfxinfo_gpu_p95_ms={gpu_label(gpu_p95_raw)}\n"
+    f"framestats_traversal_p50_ms={traversal_p50:.3f}\n"
+    f"framestats_traversal_p90_ms={traversal_p90:.3f}\n"
+    f"framestats_traversal_p95_ms={traversal_p95:.3f}\n"
+    f"framestats_issue_to_swap_p50_ms={issue_swap_p50:.3f}\n"
+    f"framestats_issue_to_swap_p90_ms={issue_swap_p90:.3f}\n"
+    f"framestats_issue_to_swap_p95_ms={issue_swap_p95:.3f}\n"
+    f"framestats_swap_to_complete_p50_ms={swap_complete_p50:.3f}\n"
+    f"framestats_swap_to_complete_p90_ms={swap_complete_p90:.3f}\n"
+    f"framestats_swap_to_complete_p95_ms={swap_complete_p95:.3f}\n"
     f"gfxinfo_gpu_4950ms_overflow_bucket_frames={gpu_overflow}\n"
     f"completion_latency_p50_ms={pct(latencies,.50):.3f}\n"
     f"completion_latency_p90_ms={pct(latencies,.90):.3f}\n"
