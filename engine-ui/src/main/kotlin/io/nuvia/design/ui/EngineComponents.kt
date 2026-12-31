@@ -258,20 +258,29 @@ fun EngineTabBar(
                         }
                     }
                     .onKeyEvent { event ->
-                        if (
+                        when {
+                            event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight -> {
+                                val nextIndex = (index + 1 until tabs.size).firstOrNull { tabs[it].enabled }
+                                if (nextIndex != null) requesters[nextIndex].requestFocus()
+                                nextIndex != null
+                            }
+                            event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft -> {
+                                val previousIndex = (index - 1 downTo 0).firstOrNull { tabs[it].enabled }
+                                if (previousIndex != null) requesters[previousIndex].requestFocus()
+                                previousIndex != null
+                            }
                             event.type == KeyEventType.KeyUp &&
-                            (event.key == Key.Enter || event.key == Key.DirectionCenter)
-                        ) {
-                            val next = reduceTabNavigation(
-                                navigation,
-                                TabNavigationEvent.Activate(tab.id),
-                                policy,
-                                navigationTabs,
-                            )
-                            if (next != navigation) onNavigationChange(next)
-                            true
-                        } else {
-                            false
+                                (event.key == Key.Enter || event.key == Key.DirectionCenter) -> {
+                                val next = reduceTabNavigation(
+                                    navigation,
+                                    TabNavigationEvent.Activate(tab.id),
+                                    policy,
+                                    navigationTabs,
+                                )
+                                if (next != navigation) onNavigationChange(next)
+                                true
+                            }
+                            else -> false
                         }
                     }
                     .clickable(enabled = tab.enabled) {
