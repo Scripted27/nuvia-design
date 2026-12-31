@@ -221,6 +221,7 @@ fun EngineTabBar(
     verticalPadding: Dp = visualTokens.components.tabVerticalPaddingDp.dp,
     fontSize: TextUnit = visualTokens.typography.bodySizeSp.sp,
     requestInitialFocus: Boolean = false,
+    selectedTabFocusRequester: FocusRequester? = null,
     onTabFocus: (String) -> Unit = {},
 ) {
     val requesters = remember(tabs) { tabs.map { FocusRequester() } }
@@ -244,7 +245,13 @@ fun EngineTabBar(
             }
             Box(
                 Modifier
-                    .focusRequester(requesters[index])
+                    .focusRequester(
+                        if (selected && selectedTabFocusRequester != null) {
+                            selectedTabFocusRequester
+                        } else {
+                            requesters[index]
+                        },
+                    )
                     .onFocusChanged { state ->
                         if (state.isFocused && tab.enabled) {
                             val next = reduceTabNavigation(
