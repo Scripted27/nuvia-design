@@ -55,12 +55,14 @@ import io.nuvia.design.core.TabNavigationState
 import io.nuvia.design.core.TabViewportMemory
 import io.nuvia.design.core.TabViewportState
 import io.nuvia.design.core.ThemeMode
+import io.nuvia.design.core.TypographyCustomizationTokens
 import io.nuvia.design.core.resolve
 import io.nuvia.design.ui.EnginePanel
 import io.nuvia.design.ui.EngineTab
 import io.nuvia.design.ui.EngineTabBar
 import io.nuvia.design.ui.EngineTabBarDefaults
 import io.nuvia.design.ui.EngineTheme
+import io.nuvia.design.ui.EngineText
 import io.nuvia.design.core.HeroAction
 import io.nuvia.design.core.HeroArtwork
 import io.nuvia.design.core.HeroContentState
@@ -197,6 +199,12 @@ private fun TvDemoScreen() {
             primary = Accent,
             onBackground = Color.White,
             onSurface = Color.White,
+        ),
+        typographyCustomization = TypographyCustomizationTokens(
+            fontFamilyId = "sans-serif-condensed",
+            textColorArgb = 0xFFB2C0D2L,
+            fontWeight = 500,
+            fontSizeSp = 16f,
         ),
     ) {
         Box(
@@ -393,6 +401,37 @@ private fun TvDemoScreen() {
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(24.dp),
                     ) {
                         Text("CONTRATS MOTEUR", color = Accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("TYPOGRAPHIE LIBRE — aperçu réel", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        EngineText(
+                            "Serif • bleu • gras • 20 sp",
+                            backgroundColor = Panel,
+                            typographyCustomization = TypographyCustomizationTokens(
+                                fontFamilyId = "serif",
+                                textColorArgb = 0xFF61A5FFL,
+                                fontWeight = 700,
+                                fontSizeSp = 20f,
+                            ),
+                        )
+                        EngineText(
+                            "Sans Condensed • ambre • moyen • 16 sp",
+                            backgroundColor = Panel,
+                            typographyCustomization = TypographyCustomizationTokens(
+                                fontFamilyId = "sans-serif-condensed",
+                                textColorArgb = 0xFFFFC857L,
+                                fontWeight = 500,
+                                fontSizeSp = 16f,
+                            ),
+                        )
+                        EngineText(
+                            "Monospace • vert • extra-gras • 14 sp",
+                            backgroundColor = Panel,
+                            typographyCustomization = TypographyCustomizationTokens(
+                                fontFamilyId = "monospace",
+                                textColorArgb = 0xFF35D0A4L,
+                                fontWeight = 800,
+                                fontSizeSp = 14f,
+                            ),
+                        )
                         Text("Icône : " + tokens.icons.sizeDp.toInt() + " dp / " + tokens.icons.shape, color = Color.White, fontSize = 17.sp)
                         Text("Menu : " + tokens.menus.widthDp.toInt() + " × " + tokens.menus.heightDp.toInt() + " dp", color = Color.White, fontSize = 17.sp)
                         Text("Thème : " + tokens.themeMode, color = Color.White, fontSize = 17.sp)
