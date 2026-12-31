@@ -61,8 +61,27 @@ import io.nuvia.design.ui.EngineTab
 import io.nuvia.design.ui.EngineTabBar
 import io.nuvia.design.ui.EngineTabBarDefaults
 import io.nuvia.design.ui.EngineTheme
+import io.nuvia.design.core.HeroAction
+import io.nuvia.design.core.HeroArtwork
+import io.nuvia.design.core.HeroContentState
+import io.nuvia.design.core.HeroItem
+import io.nuvia.design.core.HeroMetadata
+import io.nuvia.design.core.HeroMotionTokens
+import io.nuvia.design.ui.HeroBanner
 
 private const val TAG = "NuviaDesignTvDemo"
+
+private val heroDemoItems = listOf(
+    HeroItem("hero-feature-1", HeroArtwork("hero-art-1", "fixture://hero/one", "Artwork abstrait bleu et corail"), "Au-delà des étoiles",
+        HeroMetadata("SÉRIE ORIGINALE  •  SAISON 1", "Une expédition aux confins d'un monde inconnu.", listOf("À LA UNE", "4K")),
+        listOf(HeroAction("play", "Regarder"), HeroAction("details", "Détails"))),
+    HeroItem("hero-feature-2", HeroArtwork("hero-art-2", "fixture://hero/two", "Artwork abstrait vert"), "Les cités englouties",
+        HeroMetadata("DOCUMENTAIRE  •  52 MIN", "Les secrets d'un royaume sous-marin."),
+        listOf(HeroAction("play", "Regarder"), HeroAction("details", "Détails"))),
+    HeroItem("hero-feature-3", HeroArtwork("hero-art-3", "fixture://hero/three", "Artwork abstrait violet"), "Dernier signal",
+        HeroMetadata("FILM  •  SCIENCE-FICTION", "Un signal bouleverse le destin de l'humanité."),
+        listOf(HeroAction("play", "Regarder"), HeroAction("details", "Détails"))),
+)
 private val Ink = Color(0xFF080D18)
 private val Panel = Color(0xFF142238)
 private val Accent = Color(0xFF78D7C2)
@@ -217,6 +236,26 @@ private fun TvDemoScreen() {
                         fontWeight = FontWeight.Bold,
                     )
                 }
+
+                HeroBanner(
+                    state = HeroContentState.Ready(heroDemoItems),
+                    modifier = Modifier.fillMaxWidth().height(204.dp),
+                    motionTokens = HeroMotionTokens(rotationIntervalMs = 5_000L, crossfadeDurationMs = 700L),
+                    onAction = { item, action -> Log.i(TAG, "hero_action item=${item.id};action=${action.id}") },
+                    artworkContent = { artwork, artworkModifier ->
+                        val colors = when (artwork.id) {
+                            "hero-art-1" -> listOf(Color(0xFF172D54), Color(0xFF6D3C66), Color(0xFFDE9165))
+                            "hero-art-2" -> listOf(Color(0xFF123C43), Color(0xFF287A75), Color(0xFFB8B56D))
+                            else -> listOf(Color(0xFF34244E), Color(0xFF754B73), Color(0xFFC17A82))
+                        }
+                        Box(artworkModifier.background(Brush.linearGradient(colors)), contentAlignment = Alignment.CenterEnd) {
+                            Box(Modifier.padding(end = 72.dp).width(180.dp).height(150.dp)
+                                .background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(28.dp)))
+                            Text("NUVIA  /  ORIGINALS", Modifier.align(Alignment.TopEnd).padding(24.dp),
+                                color = Color.White.copy(alpha = 0.82f), fontSize = 13.sp, fontWeight = FontWeight.Black)
+                        }
+                    },
+                )
 
                 EngineTabBar(
                     tabs = tabs,
