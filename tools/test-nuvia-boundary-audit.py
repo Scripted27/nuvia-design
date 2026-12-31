@@ -13,7 +13,7 @@ class BoundaryAuditTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
-        for directory in ("engine/src", "app/src", "tests", "app/src/main/res/layout", "app/src/main"):
+        for directory in ("engine/src", "app/src", "tests", "app/src/main/res/layout", "app/src/main/res/values", "app/src/main"):
             (self.root / directory).mkdir(parents=True, exist_ok=True)
         (self.root / "engine/src/EngineConfig.java").write_text(
             "package io.nuvia.engine;\nimport java.util.List;\nclass EngineConfig {}\n", encoding="utf-8"
@@ -43,6 +43,7 @@ class BoundaryAuditTest(unittest.TestCase):
     def test_platform_neutral_and_visual_candidates(self):
         result = self._scan()
         self.assertEqual(result["engine_boundary"]["source_files"], ["engine/src/EngineConfig.java"])
+        self.assertEqual(result["engine_boundary"]["harness_files"], [])
         self.assertEqual(result["engine_boundary"]["files_with_android_reference"], [])
         self.assertGreaterEqual(result["visual_numeric_candidates"]["line_count"], 1)
 
@@ -55,15 +56,19 @@ class BoundaryAuditTest(unittest.TestCase):
 
     def test_xml_resource_and_manifest_references(self):
         (self.root / "app/src/main/AndroidManifest.xml").write_text(
-            '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:name="io.nuvia.tv.App"/></manifest>',
+            '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><uses-permission android:name="android.permission.INTERNET"/><uses-feature android:name="android.software.leanback"/><application><activity android:name="io.nuvia.tv.App"/></application></manifest>',
             encoding="utf-8",
         )
         (self.root / "app/src/main/res/layout/screen.xml").write_text(
-            '<io.nuvia.tv.CustomPanel android:background="@color/panel" android:id="@+id/panel"/>', encoding="utf-8"
+            '<io.nuvia.tv.CustomPanel android:background="@color/panel" android:id="@+id/panel" android:contentDescription="@android:string/ok"/>', encoding="utf-8"
         )
+        (self.root / "app/src/main/res/values/colors.xml").write_text("<resources><color name=\"panel\">#fff</color></resources>", encoding="utf-8")
         result = self._scan()
         self.assertEqual(result["xml"]["resource_reference_count"], 2)
         self.assertEqual(result["xml"]["manifest_components"][0]["component"], "io.nuvia.tv.App")
+        self.assertEqual(len(result["xml"]["manifest_permissions"]), 1)
+        self.assertEqual(len(result["xml"]["manifest_features"]), 1)
+        self.assertEqual(len(result["xml"]["unresolved_resource_references"]), 0)
         self.assertEqual(result["xml"]["custom_view_type_candidates"][0]["type"], "io.nuvia.tv.CustomPanel")
 
     def test_gradle_and_shell_build_edges(self):
