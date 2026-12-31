@@ -364,10 +364,10 @@ fun HeroBanner(
 
     Box(modifier.fillMaxWidth().height(520.dp).clip(RoundedCornerShape(24.dp)).alpha(alpha)) {
         if (previousPainter != null && previousIndex != currentIndex) {
-            Image(previousPainter, previousItem.artwork.contentDescription, Modifier.fillMaxSize().alpha(1f - crossfade.value), ContentScale.Crop)
+            Image(painter = previousPainter, contentDescription = previousItem.artwork.contentDescription, modifier = Modifier.fillMaxSize().alpha(1f - crossfade.value), contentScale = ContentScale.Crop)
         }
         if (currentPainter != null) {
-            Image(currentPainter, currentItem.artwork.contentDescription ?: currentItem.title, Modifier.fillMaxSize().alpha(crossfade.value), ContentScale.Crop)
+            Image(painter = currentPainter, contentDescription = currentItem.artwork.contentDescription ?: currentItem.title, modifier = Modifier.fillMaxSize().alpha(crossfade.value), contentScale = ContentScale.Crop)
         }
         Box(
             Modifier.fillMaxSize().background(
