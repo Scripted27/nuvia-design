@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -39,6 +40,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -70,6 +76,7 @@ import io.nuvia.design.core.HeroItem
 import io.nuvia.design.core.HeroMetadata
 import io.nuvia.design.core.HeroMotionTokens
 import io.nuvia.design.ui.HeroBanner
+import kotlinx.coroutines.launch
 
 private const val TAG = "NuviaDesignTvDemo"
 
@@ -117,6 +124,8 @@ private fun TvDemoScreen() {
     val viewportMemory = remember { TabViewportMemory(maxTabs = tabs.size) }
     val focusedItemIds = remember { mutableStateMapOf<String, String>() }
     val itemFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
+    val selectedTabFocusRequester = remember { FocusRequester() }
+    val focusScope = rememberCoroutineScope()
     val itemsByTab = remember(tabs) {
         tabs.associate { tab ->
             tab.id to List(24) { index -> "${tab.id}-item-${index + 1}" }
@@ -290,6 +299,7 @@ private fun TvDemoScreen() {
                     verticalPadding = 18.dp,
                     fontSize = 18.sp,
                     requestInitialFocus = true,
+                    selectedTabFocusRequester = selectedTabFocusRequester,
                     onTabFocus = { id ->
                         tabBarHasFocus = true
                         Log.i(TAG, "focused_tab=$id;selected_tab=$id")
@@ -370,6 +380,28 @@ private fun TvDemoScreen() {
                                         }
                                     }
                                     .focusable()
+                                    .onKeyEvent { event ->
+                                        if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                            if (index == 0) {
+                                                selectedTabFocusRequester.requestFocus()
+                                            } else {
+                                                val previousId = itemsByTab.getValue(selected.id)[index - 1]
+                                                val previousRequester = itemFocusRequesters[previousId]
+                                                if (previousRequester != null) {
+                                                    previousRequester.requestFocus()
+                                                } else {
+                                                    focusScope.launch {
+                                                        listStates.getValue(selected.id).scrollToItem(index - 1)
+                                                        withFrameNanos { }
+                                                        itemFocusRequesters[previousId]?.requestFocus()
+                                                    }
+                                                }
+                                            }
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    }
                                     .background(Panel, RoundedCornerShape(14.dp))
                                     .padding(horizontal = 20.dp, vertical = 18.dp),
                             ) {
