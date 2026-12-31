@@ -140,12 +140,18 @@ jobs:
           echo "no" | avdmanager create avd --force --name nuvia-tv-ci --package "system-images;android-36;android-tv;x86_64" --device "tv_1080p"
           test -x "$ANDROID_HOME/emulator/emulator"
           mkdir -p "$HOME/.android"
-          if [ ! -s "$HOME/.android/adbkey" ]; then adb keygen "$HOME/.android/adbkey"; fi
-          # Keep the TV emulator on an isolated ADB server. The API 35
-          # smoke test above may leave its emulator/server teardown racing
-          # with the second emulator; never kill the shared ADB server here.
+          # Give the isolated TV ADB server an explicit, job-local identity.
+          # Reusing an implicit/default host key can leave the TV transport
+          # unauthorized when this workflow runs after the API 35 smoke test.
           export ADB_SERVER_PORT=5038
           export ANDROID_SERIAL=emulator-5556
+          TV_ADB_KEY="$HOME/.android/adbkey-tv-ci"
+          rm -f "$TV_ADB_KEY" "$TV_ADB_KEY.pub"
+          adb keygen "$TV_ADB_KEY"
+          export ADB_VENDOR_KEYS="$TV_ADB_KEY"
+          # This server is isolated on port 5038; restart only that instance
+          # so it loads the explicit key before the emulator connects.
+          adb kill-server >/dev/null 2>&1 || true
           adb start-server
           "$ANDROID_HOME/emulator/emulator" -avd nuvia-tv-ci -port 5556 -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 1536 > artifacts/tv-emulator.log 2>&1 &
           TV_EMULATOR_PID=$!
