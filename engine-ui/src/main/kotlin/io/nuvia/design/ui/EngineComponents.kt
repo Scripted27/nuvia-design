@@ -85,19 +85,7 @@ fun EngineTheme(
         ThemeMode.DARK -> true
         ThemeMode.SYSTEM -> systemDark
     }
-    val palette = visualTokens.colorsFor(tokens.themeMode, systemDark).let { source ->
-        source.copy(
-            background = appearance.applyToColor(source.background).argb,
-            surface = appearance.applyToColor(source.surface).argb,
-            elevatedSurface = appearance.applyToColor(source.elevatedSurface).argb,
-            primary = appearance.applyToColor(source.primary).argb,
-            onPrimary = appearance.applyToColor(source.onPrimary).argb,
-            text = appearance.applyToColor(source.text).argb,
-            secondaryText = appearance.applyToColor(source.secondaryText).argb,
-            outline = appearance.applyToColor(source.outline).argb,
-            focus = appearance.applyToColor(source.focus).argb,
-        )
-    }
+    val palette = visualTokens.colorsFor(tokens.themeMode, systemDark).withAppearance(appearance)
     MaterialTheme(
         colorScheme = colorScheme ?: palette.toComposeColorScheme(darkTheme),
         typography = visualTokens.typography.toComposeTypography(),
@@ -282,6 +270,21 @@ fun EnginePanel(
         content = content,
     )
 }
+
+
+/** Applies the engine's continuous appearance controls to every semantic palette color. */
+internal fun ColorPaletteTokens.withAppearance(appearance: ThemeAppearanceTokens): ColorPaletteTokens =
+    copy(
+        background = appearance.applyToColor(background).argb,
+        surface = appearance.applyToColor(surface).argb,
+        elevatedSurface = appearance.applyToColor(elevatedSurface).argb,
+        primary = appearance.applyToColor(primary).argb,
+        onPrimary = appearance.applyToColor(onPrimary).argb,
+        text = appearance.applyToColor(text).argb,
+        secondaryText = appearance.applyToColor(secondaryText).argb,
+        outline = appearance.applyToColor(outline).argb,
+        focus = appearance.applyToColor(focus).argb,
+    )
 
 internal fun ColorPaletteTokens.toComposeColorScheme(darkTheme: Boolean): ColorScheme {
     val colors = arrayOf(
