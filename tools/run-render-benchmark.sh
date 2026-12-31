@@ -3,17 +3,59 @@ set -Eeuo pipefail
 PACKAGE="${PACKAGE:-io.nuvia.design.demo.tv}"
 EVENTS="${BENCHMARK_EVENTS:-480}"
 INTERVAL="${BENCHMARK_INTERVAL_SECONDS:-0.30}"
+ACTIVITY="$PACKAGE/io.nuvia.design.tv.TvDemoActivity"
 export BENCHMARK_INTERVAL_SECONDS="$INTERVAL"
 mkdir -p artifacts
 adb shell pidof "$PACKAGE" >/dev/null
-# Warm-up is excluded from the measured framestats.
+
+# The TV viewport smoke intentionally leaves focus on library-item-13. Restart
+# the demo so the benchmark begins on the tab bar; horizontal D-pad events sent
+# while a list row owns focus do not exercise tab navigation or render frames.
+adb shell am force-stop "$PACKAGE"
+adb logcat -c
+timeout 45s adb shell am start -W -n "$ACTIVITY" > artifacts/benchmark-tv-startup.txt 2>&1
+grep -Fq "Status: ok" artifacts/benchmark-tv-startup.txt || {
+  echo "TV benchmark could not relaunch the demo activity." >&2
+  cat artifacts/benchmark-tv-startup.txt >&2 || true
+  exit 1
+}
+TAB_FOCUS_READY=0
+for attempt in $(seq 1 120); do
+  FOREGROUND="$(adb shell dumpsys activity activities 2>/dev/null | grep -E 'mResumedActivity|topResumedActivity' | grep -F "$PACKAGE" || true)"
+  WINDOW_FOCUSED="$(adb shell dumpsys window 2>/dev/null | grep 'mCurrentFocus=' | grep -F "$PACKAGE" || true)"
+  APP_LOG="$(adb logcat -d -s NuviaDesignTvDemo:I '*:S' 2>/dev/null || true)"
+  if [ -n "$FOREGROUND" ] && [ -n "$WINDOW_FOCUSED" ] && printf '%s\n' "$APP_LOG" | grep -Fq 'focused_tab=home;selected_tab=home'; then
+    TAB_FOCUS_READY=1
+    break
+  fi
+  sleep 0.25
+done
+if [ "$TAB_FOCUS_READY" -ne 1 ]; then
+  adb logcat -d -t 12000 > artifacts/benchmark-tv-startup-logcat.txt || true
+  echo "TV benchmark did not regain initial tab-bar focus after relaunch." >&2
+  exit 1
+fi
+
+# Warm-up is excluded from measured framestats, and proves left/right D-pad
+# events really traverse the tab bar before the counters are reset.
 for key in 22 21 22 21; do adb shell input keyevent "$key"; sleep 0.30; done
-sleep 5
+sleep 2
+WARMUP_LOG="$(adb logcat -d -s NuviaDesignTvDemo:I '*:S')"
+printf '%s\n' "$WARMUP_LOG" > artifacts/benchmark-tv-focus-warmup-logcat.txt
+printf '%s\n' "$WARMUP_LOG" | grep -Fq 'focused_tab=library;selected_tab=library' || {
+  echo "D-pad warm-up did not focus the Library tab." >&2
+  exit 1
+}
+printf '%s\n' "$WARMUP_LOG" | grep -Fq 'focused_tab=home;selected_tab=home' || {
+  echo "D-pad warm-up did not return focus to the Home tab." >&2
+  exit 1
+}
+adb logcat -c
 adb shell dumpsys gfxinfo "$PACKAGE" reset > artifacts/benchmark-gfxinfo-reset.txt
 : > artifacts/benchmark-input-events.txt
 # Keep input generation inside the emulator to avoid one ADB round-trip per key.
 # 480 left/right tab-focus events at a realistic 300 ms cadence exercise TV navigation.
-# gfxinfo framestats exposes only a rolling window (120 CSV rows on this API 35 image).
+# gfxinfo framestats exposes only a rolling window (120 CSV rows on this API 36 image).
 # Capture overlapping snapshots while the sustained D-pad workload is still running,
 # then deduplicate by FrameTimelineVsyncId. This preserves >300 real frames without
 # weakening the minimum or changing the smoke-test guard.
@@ -41,7 +83,10 @@ printf -v SNAPSHOT 'artifacts/benchmark-framestats-batch-%03d.txt' "$CAPTURE_IND
 adb shell dumpsys gfxinfo "$PACKAGE" framestats > "$SNAPSHOT"
 adb shell dumpsys gfxinfo "$PACKAGE" > artifacts/benchmark-gfxinfo-summary-raw.txt
 BENCHMARK_PID="$(adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' || true)"
-if [ -n "$BENCHMARK_PID" ]; then adb logcat -d --pid="$BENCHMARK_PID" > artifacts/benchmark-app-logcat.txt; fi
+if [ -n "$BENCHMARK_PID" ]; then
+  adb logcat -d --pid="$BENCHMARK_PID" > artifacts/benchmark-app-logcat.txt
+  adb logcat -d -s NuviaDesignTvDemo:I '*:S' > artifacts/benchmark-tv-focus-logcat.txt
+fi
 {
   printf 'ro.hardware.egl=%s\n' "$(adb shell getprop ro.hardware.egl | tr -d '\r')"
   printf 'debug.hwui.renderer=%s\n' "$(adb shell getprop debug.hwui.renderer | tr -d '\r')"
@@ -135,6 +180,12 @@ def gpu_label(value):
 gpu_histogram = re.search(r"^GPU HISTOGRAM:.*?4950ms=(\d+)", summary, re.MULTILINE)
 gpu_overflow = int(gpu_histogram.group(1)) if gpu_histogram else 0
 event_count = sum(1 for line in Path("artifacts/benchmark-input-events.txt").read_text().splitlines() if line.startswith("event="))
+focus_log = Path("artifacts/benchmark-tv-focus-logcat.txt").read_text(errors="replace").splitlines()
+focus_events = sum(1 for line in focus_log if "I NuviaDesignTvDemo: focused_tab=" in line)
+if event_count != int(os.environ.get("BENCHMARK_EVENTS", "480")):
+    raise SystemExit(f"Expected {os.environ.get('BENCHMARK_EVENTS', '480')} injected D-pad events; got {event_count}.")
+if focus_events < event_count:
+    raise SystemExit(f"Tab-bar focus did not consume the full D-pad workload: {focus_events} focus events for {event_count} injected keys.")
 duration_seconds = (int(os.environ["BENCHMARK_END_NS"]) - int(os.environ["BENCHMARK_START_NS"])) / 1e9
 if summary_frames < 300:
     raise SystemExit(f"gfxinfo summary reports only {summary_frames} frames; need >=300.")
