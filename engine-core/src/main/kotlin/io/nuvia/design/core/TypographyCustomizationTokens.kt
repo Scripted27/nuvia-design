@@ -85,9 +85,10 @@ fun contrastRatio(foregroundArgb: Long, backgroundArgb: Long): Double {
 
 /**
  * Preserves the requested hue as far as possible. If the requested colour fails
- * contrast, it finds the smallest RGB interpolation toward black or white that
- * reaches the minimum. One of those endpoints always satisfies at least 4.5:1
- * against an opaque sRGB background.
+ * contrast, it finds the smallest RGB interpolation toward a black or white
+ * endpoint that itself meets the requested ratio. For a mid-luminance background
+ * only one endpoint may be sufficient; the other is deliberately not treated as
+ * an error. At least one endpoint always reaches 4.5:1 for an opaque sRGB colour.
  */
 fun resolveAccessibleTextColor(
     requestedForegroundArgb: Long,
@@ -101,22 +102,24 @@ fun resolveAccessibleTextColor(
     val opaqueRequested = compositeOver(requestedForegroundArgb, backgroundArgb)
     if (contrastRatio(opaqueRequested, backgroundArgb) >= minimumContrastRatio) return opaqueRequested
 
-    val black = closestContrastingEndpoint(opaqueRequested, backgroundArgb, 0xFF000000L, minimumContrastRatio)
-    val white = closestContrastingEndpoint(opaqueRequested, backgroundArgb, 0xFFFFFFFFL, minimumContrastRatio)
-    val blackDistance = colorDistance(opaqueRequested, black)
-    val whiteDistance = colorDistance(opaqueRequested, white)
-    return if (blackDistance <= whiteDistance) black else white
+    val black = closestContrastingEndpointOrNull(opaqueRequested, backgroundArgb, 0xFF000000L, minimumContrastRatio)
+    val white = closestContrastingEndpointOrNull(opaqueRequested, backgroundArgb, 0xFFFFFFFFL, minimumContrastRatio)
+    return when {
+        black == null && white == null -> error("No text colour can satisfy the required contrast for this background.")
+        black == null -> requireNotNull(white)
+        white == null -> black
+        colorDistance(opaqueRequested, black) <= colorDistance(opaqueRequested, white) -> black
+        else -> white
+    }
 }
 
-private fun closestContrastingEndpoint(
+private fun closestContrastingEndpointOrNull(
     source: Long,
     background: Long,
     endpoint: Long,
     minimum: Float,
-): Long {
-    require(contrastRatio(endpoint, background) >= minimum) {
-        "Requested contrast exceeds the achievable range for this background."
-    }
+): Long? {
+    if (contrastRatio(endpoint, background) < minimum) return null
     var low = 0.0
     var high = 1.0
     repeat(28) {
