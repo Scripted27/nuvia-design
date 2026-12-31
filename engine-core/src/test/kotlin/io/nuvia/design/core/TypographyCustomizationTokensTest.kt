@@ -67,8 +67,8 @@ class TypographyCustomizationTokensTest {
                     val resolved = tokens.resolveTextColor(background, appearance)
                     assertEquals(0xFFL, (resolved ushr 24) and 0xFFL)
                     assertTrue(
-                        "Contrast below 4.5:1 for fg=$foreground bg=$background appearance=$appearance",
                         contrastRatio(resolved, background) >= 4.5,
+                        "Contrast below 4.5:1 for fg=$foreground bg=$background appearance=$appearance",
                     )
                 }
             }
