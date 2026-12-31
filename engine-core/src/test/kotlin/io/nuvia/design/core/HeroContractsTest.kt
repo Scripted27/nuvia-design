@@ -127,7 +127,7 @@ class HeroContractsTest {
 
     @Test fun memoryBudgetOnlyPrefetchesCurrentAndNextAndIsBounded() {
         val budget = HeroMemoryBudget(maxCacheBytes = 1_000, maxCacheEntries = 4, maxPrefetchItems = 2)
-        assertEquals(listOf(3, 0), budget.prefetchIndices(3, 8))
+        assertEquals(listOf(3, 4), budget.prefetchIndices(3, 8))
         assertEquals(0, HeroMemoryBudget(maxPrefetchItems = 0).prefetchIndices(0, 3).size)
         assertEquals(1, HeroMemoryBudget(maxPrefetchItems = 1).prefetchIndices(0, 3).size)
     }
