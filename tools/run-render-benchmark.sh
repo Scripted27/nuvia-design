@@ -45,6 +45,25 @@ printf '%s\n' "$WARMUP_LOG" | grep -Fq 'focused_tab=home;selected_tab=home' || {
 }
 adb logcat -c
 adb shell dumpsys gfxinfo "$PACKAGE" reset > artifacts/benchmark-gfxinfo-reset.txt
+# Prove the app still owns D-pad focus after the gfxinfo reset before starting
+# the sustained workload; the probe is retained in the event log as two controls.
+adb shell input keyevent 19
+sleep 0.30
+adb shell input keyevent 22
+sleep 0.30
+adb shell input keyevent 21
+sleep 0.30
+adb logcat -d -s NuviaDesignTvDemo:I '*:S' > artifacts/benchmark-tv-focus-probe-logcat.txt
+grep -Fq "focused_tab=library;selected_tab=library" artifacts/benchmark-tv-focus-probe-logcat.txt || {
+  adb shell dumpsys window > artifacts/benchmark-tv-focus-probe-window.txt 2>&1 || true
+  echo "Post-reset D-pad probe did not focus the Library tab." >&2
+  exit 1
+}
+grep -Fq "focused_tab=home;selected_tab=home" artifacts/benchmark-tv-focus-probe-logcat.txt || {
+  adb shell dumpsys window > artifacts/benchmark-tv-focus-probe-window.txt 2>&1 || true
+  echo "Post-reset D-pad probe did not return focus to the Home tab." >&2
+  exit 1
+}
 : > artifacts/benchmark-input-events.txt
 # Keep input generation inside the emulator to avoid one ADB round-trip per key.
 # 480 left/right tab-focus events at a realistic 300 ms cadence exercise TV navigation.
