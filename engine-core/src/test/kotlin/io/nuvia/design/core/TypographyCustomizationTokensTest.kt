@@ -88,13 +88,13 @@ class TypographyCustomizationTokensTest {
         assertFailsWith<IllegalArgumentException> {
             TypographyCustomizationTokens(fontWeight = 650)
         }
-        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+        assertFailsWith<IllegalArgumentException> {
             TypographyCustomizationTokens(fontSizeSp = 7f)
         }
-        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+        assertFailsWith<IllegalArgumentException> {
             TypographyCustomizationTokens(fontFamilyId = "not-in-catalog")
         }
-        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+        assertFailsWith<IllegalArgumentException> {
             TypographyCustomizationTokens().resolveTextColor(0x80112233L)
         }
     }
