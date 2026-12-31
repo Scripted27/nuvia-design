@@ -8,7 +8,7 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity
-            android:name=".TvDemoActivity"
+            android:name="io.nuvia.design.tv.TvDemoActivity"
             android:banner="@drawable/tv_banner"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
             android:exported="true"

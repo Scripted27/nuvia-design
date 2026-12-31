@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 PACKAGE="io.nuvia.design.demo.tv"
-ACTIVITY="${PACKAGE}/.TvDemoActivity"
+ACTIVITY="${PACKAGE}/io.nuvia.design.tv.TvDemoActivity"
 APK="demo-tv/build/outputs/apk/debug/demo-tv-debug.apk"
 mkdir -p artifacts
 adb wait-for-device
@@ -14,7 +14,6 @@ adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c 
   echo "The TV demo is not discoverable through LEANBACK_LAUNCHER." >&2
   exit 1
 }
-adb install -r "$APK"
 adb logcat -c
 adb shell am force-stop "$PACKAGE" || true
 adb shell am start -n "$ACTIVITY" | tee artifacts/tv-startup.txt
