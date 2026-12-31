@@ -19,7 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,12 +37,15 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.nuvia.design.core.ColorPaletteTokens
 import io.nuvia.design.core.DesignTokens
+import io.nuvia.design.core.VisualTokens
 import io.nuvia.design.core.TabFocusPolicy
 import io.nuvia.design.core.TabNavigationEvent
 import io.nuvia.design.core.TabNavigationState
@@ -53,17 +56,15 @@ import io.nuvia.design.core.reduceTabNavigation
 @Composable
 fun EngineTheme(
     tokens: DesignTokens,
+    visualTokens: VisualTokens = VisualTokens(),
     colorScheme: ColorScheme? = null,
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
-    val dark = when (tokens.themeMode) {
-        ThemeMode.SYSTEM -> systemDark
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-    }
+    val palette = visualTokens.colorsFor(tokens.themeMode, systemDark)
     MaterialTheme(
-        colorScheme = colorScheme ?: if (dark) darkColorScheme() else lightColorScheme(),
+        colorScheme = colorScheme ?: palette.toComposeColorScheme(),
+        typography = visualTokens.typography.toComposeTypography(),
         content = content,
     )
 }
@@ -116,11 +117,12 @@ fun EngineTabBar(
     policy: TabFocusPolicy = TabFocusPolicy.FOCUS_SELECT,
     modifier: Modifier = Modifier,
     colors: EngineTabBarColors = EngineTabBarDefaults.colors(),
-    itemSpacing: Dp = 12.dp,
+    visualTokens: VisualTokens = VisualTokens(),
+    itemSpacing: Dp = visualTokens.spacing.xs.dp,
     shape: Shape = RoundedCornerShape(18.dp),
-    horizontalPadding: Dp = 22.dp,
-    verticalPadding: Dp = 13.dp,
-    fontSize: TextUnit = 16.sp,
+    horizontalPadding: Dp = (visualTokens.spacing.lg + visualTokens.spacing.xs).dp,
+    verticalPadding: Dp = (visualTokens.spacing.sm + visualTokens.spacing.xs).dp,
+    fontSize: TextUnit = visualTokens.typography.bodySizeSp.sp,
     requestInitialFocus: Boolean = false,
     onTabFocus: (String) -> Unit = {},
 ) {
@@ -219,7 +221,8 @@ fun EnginePanel(
     containerColor: Color = MaterialTheme.colorScheme.surface,
     borderColor: Color = MaterialTheme.colorScheme.outline,
     shape: Shape = RoundedCornerShape(tokens.menus.cornerRadiusDp.dp),
-    contentPadding: PaddingValues = PaddingValues(24.dp),
+    visualTokens: VisualTokens = VisualTokens(),
+    contentPadding: PaddingValues = PaddingValues(visualTokens.spacing.xl.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     require(opacity.isFinite() && opacity in 0f..1f) { "Panel opacity must be within 0..1." }
@@ -234,3 +237,20 @@ fun EnginePanel(
         content = content,
     )
 }
+
+internal fun ColorPaletteTokens.toComposeColorScheme(): ColorScheme = lightColorScheme(
+    primary = Color(primary), onPrimary = Color(onPrimary),
+    background = Color(background), onBackground = Color(text),
+    surface = Color(surface), onSurface = Color(text),
+    surfaceVariant = Color(elevatedSurface), onSurfaceVariant = Color(secondaryText),
+    outline = Color(outline), secondary = Color(focus),
+)
+
+internal fun io.nuvia.design.core.TypographyTokens.toComposeTypography(): Typography = Typography(
+    bodyLarge = TextStyle(fontSize = bodySizeSp.sp, lineHeight = bodyLineHeightSp.sp),
+    bodyMedium = TextStyle(fontSize = bodySizeSp.sp, lineHeight = bodyLineHeightSp.sp),
+    bodySmall = TextStyle(fontSize = captionSizeSp.sp),
+    titleLarge = TextStyle(fontSize = titleSizeSp.sp, lineHeight = titleLineHeightSp.sp),
+    titleMedium = TextStyle(fontSize = subtitleSizeSp.sp),
+    headlineLarge = TextStyle(fontSize = displaySizeSp.sp),
+)
