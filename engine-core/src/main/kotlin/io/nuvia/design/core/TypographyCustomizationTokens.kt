@@ -50,7 +50,7 @@ data class TypographyCustomizationTokens(
         require(fontWeight in 100..900 && fontWeight % 100 == 0) { "Font weight must be 100..900 in steps of 100." }
         require(fontSizeSp.isFinite() && fontSizeSp in 8f..96f) { "Font size must be within 8..96 sp." }
         require(lineHeightMultiplier.isFinite() && lineHeightMultiplier in 1f..2.2f)
-        require(minimumContrastRatio.isFinite() && minimumContrastRatio in 4.5f..7f) {
+        require(minimumContrastRatio == 4.5f) {
             "Typography contrast cannot be configured below WCAG AA normal-text contrast (4.5:1)."
         }
     }
@@ -96,7 +96,7 @@ fun resolveAccessibleTextColor(
 ): Long {
     require(requestedForegroundArgb in 0L..0xFFFFFFFFL)
     require(backgroundArgb in 0L..0xFFFFFFFFL && ((backgroundArgb ushr 24) and 0xFF) == 0xFFL)
-    require(minimumContrastRatio.isFinite() && minimumContrastRatio in 4.5f..7f)
+    require(minimumContrastRatio == 4.5f)
 
     val opaqueRequested = compositeOver(requestedForegroundArgb, backgroundArgb)
     if (contrastRatio(opaqueRequested, backgroundArgb) >= minimumContrastRatio) return opaqueRequested
