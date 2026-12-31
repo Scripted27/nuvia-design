@@ -36,6 +36,11 @@ jobs:
             --source "$CLIENT_DIR" \
             --expected-sha "$CLIENT_SHA" \
             --output-dir artifacts/nuvia-boundary-audit
+      - name: Verify independent engine boundary
+        run: |
+          set -Eeuo pipefail
+          python3 tools/test-engine-independence.py
+          python3 tools/check-engine-independence.py --root . --output artifacts/engine-independence.json
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
