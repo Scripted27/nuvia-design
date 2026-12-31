@@ -45,10 +45,10 @@ printf '%s\n' "$WARMUP_LOG" | grep -Fq 'focused_tab=home;selected_tab=home' || {
 }
 adb logcat -c
 adb shell dumpsys gfxinfo "$PACKAGE" reset > artifacts/benchmark-gfxinfo-reset.txt
-# Prove the app still owns D-pad focus after the gfxinfo reset before starting
-# the sustained workload; the probe is retained in the event log as two controls.
-adb shell input keyevent 19
-sleep 0.30
+# Warm-up ends with focus on the Home tab. Do not send UP here: HeroBanner
+# actions are intentionally focusable above the tab strip, so UP would move
+# focus into the Hero and make the following horizontal probe test the wrong row.
+# RIGHT then LEFT proves the tab strip still owns focus after gfxinfo reset.
 adb shell input keyevent 22
 sleep 0.30
 adb shell input keyevent 21
