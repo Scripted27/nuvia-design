@@ -170,29 +170,29 @@ private fun TvDemoScreen() {
                 ) {
                     Column(
                         Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            "Un contrat portable, un vrai rendu TV.",
+                            "Un contrat portable, rendu TV réel.",
                             color = Color.White,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            "Le composant EngineTabBar sélectionne immédiatement l'onglet au focus D-pad. Le moteur fournit les tokens, la politique de navigation et le repli des effets.",
-                            color = Muted,
-                            fontSize = 20.sp,
-                        )
-                        Text(
-                            "SELECTED_TAB=" + selected.label,
-                            color = Accent,
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            "D-PAD : gauche / droite pour changer d'onglet  •  OK pour activer",
+                            "EngineTabBar sélectionne l’onglet dès le focus D-pad. Le moteur fournit tokens, navigation et repli des effets.",
                             color = Muted,
-                            fontSize = 15.sp,
+                            fontSize = 16.sp,
+                        )
+                        Text(
+                            "SELECTED_TAB=" + selected.label,
+                            color = Accent,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            "D-PAD gauche/droite : changer d’onglet  •  OK : activer",
+                            color = Muted,
+                            fontSize = 13.sp,
                         )
                     }
 
