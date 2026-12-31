@@ -72,7 +72,66 @@ if [ -z "$PID" ] || [ -z "$FOREGROUND" ] || [ -z "$WINDOW_FOCUSED" ]; then
   exit 1
 fi
 TV_END_NS="$(python3 -c 'import time; print(time.monotonic_ns())')"
-python3 -c 'import sys; from pathlib import Path; elapsed = (int(sys.argv[2]) - int(sys.argv[1])) / 1_000_000; Path("artifacts/tv-startup-measurement.txt").write_text(f"host_monotonic_startup_ms={elapsed:.1f}\\nready_condition=process + resumed activity + focused window\\n", encoding="utf-8")' "$TV_START_NS" "$TV_END_NS"
+STARTUP_MS="$(python3 -c 'import sys; print((int(sys.argv[2]) - int(sys.argv[1])) / 1_000_000)' "$TV_START_NS" "$TV_END_NS")"
+printf 'host_monotonic_startup_ms=%s\nready_condition=process + resumed activity + focused window\n' "$STARTUP_MS" > artifacts/tv-startup-measurement.txt
+grep -Eq '^host_monotonic_startup_ms=[0-9]+(\\.[0-9]+)?
+printf 'pid=%s\n' "$PID" > artifacts/tv-process.txt
+printf '%s\n' "$FOREGROUND" > artifacts/tv-activity-state.txt
+printf '%s\n' "$WINDOW_FOCUSED" > artifacts/tv-window-focus.txt
+sleep 3
+# Exercise real focus transitions in both directions so the five-frame smoke
+# guard measures rendered TV UI work rather than a mostly static startup frame.
+for key in 22 22 22 21 21; do
+  adb shell input keyevent "$key"
+  sleep 0.5
+done
+adb logcat -d -s NuviaDesignTvDemo:I '*:S' > artifacts/tv-interaction-logcat.txt
+grep -Fq 'focused_tab=library;selected_tab=library' artifacts/tv-interaction-logcat.txt || {
+  echo "D-pad RIGHT did not move focus and selection to the Library tab." >&2
+  exit 1
+}
+adb exec-out screencap -p > artifacts/tv-demo.png
+python3 - <<'PY'
+import struct
+from pathlib import Path
+png = Path("artifacts/tv-demo.png").read_bytes()
+if len(png) < 24 or png[:8] != bytes([137, 80, 78, 71, 13, 10, 26, 10]) or png[12:16] != b"IHDR":
+    raise SystemExit("TV screenshot is not a valid PNG.")
+width, height = struct.unpack(">II", png[16:24])
+Path("artifacts/tv-screenshot-dimensions.txt").write_text(
+    f"width={width}\nheight={height}\nbytes={len(png)}\n", encoding="utf-8"
+)
+if (width, height) != (1920, 1080):
+    raise SystemExit(f"TV screenshot must be 1920x1080, got {width}x{height}.")
+PY
+adb logcat -d --pid="$PID" > artifacts/tv-app-logcat.txt
+timeout 75s adb shell dumpsys -t 60 meminfo "$PACKAGE" > artifacts/tv-meminfo.txt
+grep -q 'DUMP TIMEOUT' artifacts/tv-meminfo.txt && {
+  echo "Android TV memory dump timed out." >&2
+  exit 1
+}
+grep -Eq 'TOTAL[[:space:]]+[0-9]+' artifacts/tv-meminfo.txt || {
+  echo "Android TV memory dump has no TOTAL PSS row." >&2
+  exit 1
+}
+timeout 30s adb shell dumpsys gfxinfo "$PACKAGE" > artifacts/tv-gfxinfo.txt
+FRAME_COUNT="$(sed -n 's/^Total frames rendered:[[:space:]]*//p' artifacts/tv-gfxinfo.txt | head -n 1)"
+if ! [[ "$FRAME_COUNT" =~ ^[0-9]+$ ]] || [ "$FRAME_COUNT" -lt 5 ]; then
+  echo "Android TV gfxinfo has fewer than five rendered frames (count: ${FRAME_COUNT:-missing})." >&2
+  exit 1
+fi
+{
+  printf 'renderer_scope=Android TV API 36 emulator; SwiftShader software renderer only\n'
+  printf 'leanback_feature=present\n'
+  printf 'launcher_category=LEANBACK_LAUNCHER\n'
+  printf 'dpad_right=focused and selected library tab\n'
+  printf 'total_frames=%s\n' "$FRAME_COUNT"
+} > artifacts/tv-demo-summary.txt
+adb shell getprop ro.build.version.sdk > artifacts/tv-api-level.txt
+adb shell getprop ro.build.characteristics > artifacts/tv-build-characteristics.txt
+echo "Android TV Leanback launch, D-pad focus selection, 1920x1080 capture, PSS and gfxinfo checks passed."
+ artifacts/tv-startup-measurement.txt
+grep -Fq 'ready_condition=process + resumed activity + focused window' artifacts/tv-startup-measurement.txt
 printf 'pid=%s\n' "$PID" > artifacts/tv-process.txt
 printf '%s\n' "$FOREGROUND" > artifacts/tv-activity-state.txt
 printf '%s\n' "$WINDOW_FOCUSED" > artifacts/tv-window-focus.txt
