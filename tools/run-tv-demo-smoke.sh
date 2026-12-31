@@ -82,7 +82,7 @@ Path("artifacts/tv-startup-measurement.txt").write_text(
     encoding="utf-8",
 )
 PY
-printf 'pid=%s\n' "$PID" > artifacts/tv-process.txt"
+printf 'pid=%s\n' "$PID" > artifacts/tv-process.txt
 printf '%s\n' "$FOREGROUND" > artifacts/tv-activity-state.txt
 printf '%s\n' "$WINDOW_FOCUSED" > artifacts/tv-window-focus.txt
 sleep 3
