@@ -1,6 +1,16 @@
 package io.nuvia.design.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.ContentScale
+import io.nuvia.design.core.HeroAction
+import io.nuvia.design.core.HeroItem
+import io.nuvia.design.core.HeroScrollPolicy
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -289,3 +299,104 @@ internal fun io.nuvia.design.core.TypographyTokens.toComposeTypography(): Typogr
     titleMedium = TextStyle(fontSize = subtitleSizeSp.sp),
     headlineLarge = TextStyle(fontSize = displaySizeSp.sp),
 )
+
+
+/** Generic TV/mobile Hero banner with platform-owned image loading. */
+@Composable
+fun HeroBanner(
+    items: List<HeroItem>,
+    artwork: Map<String, Painter>,
+    modifier: Modifier = Modifier,
+    rotationIntervalMillis: Long = 8_000L,
+    crossfadeMillis: Int = 700,
+    scrollOffsetPx: Float = 0f,
+    scrollFadeRangePx: Float = 420f,
+    minAlpha: Float = HeroScrollPolicy.MINIMUM_ALPHA,
+    isActive: Boolean = true,
+    onAction: (HeroAction) -> Unit = {},
+    onActionFocusChanged: (HeroAction, Boolean) -> Unit = { _, _ -> },
+) {
+    validateHeroBannerConfiguration(items.size, rotationIntervalMillis, crossfadeMillis, scrollFadeRangePx, minAlpha)
+    var previousIndex by remember(items) { mutableIntStateOf(0) }
+    var currentIndex by remember(items) { mutableIntStateOf(0) }
+    val crossfade = remember(items) { Animatable(1f) }
+
+    LaunchedEffect(items, isActive, rotationIntervalMillis, crossfadeMillis) {
+        if (!isActive || items.size < 2) return@LaunchedEffect
+        while (true) {
+            kotlinx.coroutines.delay(rotationIntervalMillis)
+            previousIndex = currentIndex
+            currentIndex = (currentIndex + 1) % items.size
+            crossfade.snapTo(0f)
+            crossfade.animateTo(1f, animationSpec = tween(crossfadeMillis))
+        }
+    }
+
+    val alpha = HeroScrollPolicy.alpha(scrollOffsetPx, scrollFadeRangePx)
+    val previousItem = items[previousIndex.coerceIn(items.indices)]
+    val currentItem = items[currentIndex.coerceIn(items.indices)]
+    val previousPainter = artwork[previousItem.artwork.id]
+    val currentPainter = artwork[currentItem.artwork.id]
+
+    Box(modifier.fillMaxWidth().height(520.dp).clip(RoundedCornerShape(24.dp)).alpha(alpha)) {
+        if (previousPainter != null && previousIndex != currentIndex) {
+            Image(previousPainter, previousItem.artwork.contentDescription, Modifier.fillMaxSize().alpha(1f - crossfade.value), ContentScale.Crop)
+        }
+        if (currentPainter != null) {
+            Image(currentPainter, currentItem.artwork.contentDescription ?: currentItem.title, Modifier.fillMaxSize().alpha(crossfade.value), ContentScale.Crop)
+        }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.55f to Color.Transparent,
+                    1f to Color.Black.copy(alpha = 0.92f),
+                ),
+            ),
+        )
+        Column(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 42.dp, vertical = 34.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(currentItem.title, color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+            val metadata = buildList {
+                currentItem.metadata.subtitle?.let(::add)
+                currentItem.metadata.description?.let(::add)
+                addAll(currentItem.metadata.badges)
+            }
+            if (metadata.isNotEmpty()) {
+                Text(metadata.joinToString("  •  "), color = Color.White.copy(alpha = 0.86f), style = MaterialTheme.typography.bodyLarge)
+            }
+            if (currentItem.actions.isNotEmpty()) {
+                Row(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    currentItem.actions.filter { it.enabled }.forEach { action ->
+                        Box(
+                            Modifier.clickable { onAction(action) }.focusable()
+                                .onFocusChanged { onActionFocusChanged(action, it.isFocused) }
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.82f))
+                                .border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 20.dp, vertical = 12.dp),
+                        ) {
+                            Text(action.label, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+internal fun validateHeroBannerConfiguration(
+    itemCount: Int,
+    rotationIntervalMillis: Long,
+    crossfadeMillis: Int,
+    scrollFadeRangePx: Float,
+    minAlpha: Float,
+) {
+    require(itemCount > 0) { "HeroBanner requires at least one item." }
+    require(rotationIntervalMillis > 0L) { "Rotation interval must be positive." }
+    require(crossfadeMillis >= 0) { "Crossfade duration must not be negative." }
+    require(scrollFadeRangePx > 0f) { "Scroll fade range must be positive." }
+    require(minAlpha == HeroScrollPolicy.MINIMUM_ALPHA) { "HeroBanner uses the core HeroScrollPolicy minimum alpha." }
+}
