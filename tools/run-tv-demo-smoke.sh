@@ -80,65 +80,80 @@ printf 'pid=%s\n' "$PID" > artifacts/tv-process.txt
 printf '%s\n' "$FOREGROUND" > artifacts/tv-activity-state.txt
 printf '%s\n' "$WINDOW_FOCUSED" > artifacts/tv-window-focus.txt
 sleep 3
-# Select Library, focus a row far enough down to force real LazyColumn scrolling,
-# leave the tab bar, switch away, then return and assert exact focus/viewport restore.
+# Use D-pad to focus a deep list item, then activate another tab without
+# navigating the list back to its top. The saved scroll position must survive.
 adb shell input keyevent 22
 sleep 0.5
-for attempt in $(seq 1 20); do
-  adb logcat -d -s NuviaDesignTvDemo:I '*:S' | grep -Fq 'focused_tab=library;selected_tab=library' && break
-  sleep 0.25
-done
-adb logcat -d -s NuviaDesignTvDemo:I '*:S' > artifacts/tv-interaction-logcat.txt
-grep -Fq 'focused_tab=library;selected_tab=library' artifacts/tv-interaction-logcat.txt || {
-  echo "D-pad RIGHT did not move focus and selection to the Library tab." >&2
-  exit 1
-}
 adb shell input keyevent 20
 sleep 0.35
 for step in $(seq 1 12); do
   adb shell input keyevent 20
   sleep 0.25
 done
-adb logcat -d -s NuviaDesignTvDemo:I '*:S' > artifacts/tv-interaction-logcat.txt
-grep -Fq 'viewport_focus tab=library;item=library-item-13;row=12' artifacts/tv-interaction-logcat.txt || {
+adb logcat -d -s NuviaDesignTvDemo:I '*:S' > artifacts/tv-focus-down-logcat.txt
+grep -F 'focused_tab=library;selected_tab=library' artifacts/tv-focus-down-logcat.txt > /dev/null || {
+  echo "D-pad RIGHT did not focus and select the Library tab." >&2
+  exit 1
+}
+grep -F 'viewport_focus tab=library;item=library-item-13;row=12' artifacts/tv-focus-down-logcat.txt > /dev/null || {
   echo "D-pad DOWN did not focus Library row 13; focus log saved for diagnosis." >&2
   exit 1
 }
-# Move focus back to the tab bar after scrolling the list.
-for step in $(seq 1 30); do
-  adb shell input keyevent 19
-  sleep 0.12
-done
-TAB_BAR_FOCUSED=0
-for attempt in $(seq 1 20); do
-  if adb logcat -d -s NuviaDesignTvDemo:I '*:S' | grep -Fq 'focused_tab=library;selected_tab=library'; then
-    TAB_BAR_FOCUSED=1
-    break
-  fi
-  sleep 0.25
-done
-if [ "$TAB_BAR_FOCUSED" -ne 1 ]; then
-  adb logcat -d -s NuviaDesignTvDemo:I '*:S' > artifacts/tv-interaction-logcat.txt
-  echo "D-pad UP did not return focus to the Library tab bar." >&2
-  exit 1
-fi
-# A right/left round trip changes the selected tab and returns to Library.
-adb shell input keyevent 22
-sleep 0.4
-adb shell input keyevent 21
-sleep 1
-adb logcat -d -s NuviaDesignTvDemo:I '*:S' > artifacts/tv-interaction-logcat.txt
 python3 - <<'PY'
 import re
+import struct
+import subprocess
+import time
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
-log = Path("artifacts/tv-interaction-logcat.txt").read_text(encoding="utf-8", errors="replace")
+def adb(*args):
+    return subprocess.run(
+        ["adb", *args], check=True, text=True, capture_output=True, timeout=30
+    )
+
+# Read clickable tab bounds from Android's accessibility hierarchy rather than
+# hard-coding pixel coordinates that vary with TV density and layout.
+dump = adb("shell", "uiautomator", "dump", "/sdcard/nuvia-window.xml")
+hierarchy = adb("shell", "cat", "/sdcard/nuvia-window.xml").stdout
+root = ET.fromstring(hierarchy)
+bounds_by_label = {}
+for node in root.iter():
+    label = node.attrib.get("text") or node.attrib.get("content-desc")
+    if label not in ("Bibliothèque", "Découvrir"):
+        continue
+    match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib.get("bounds", ""))
+    if not match:
+        continue
+    left, top, right, bottom = map(int, match.groups())
+    bounds_by_label.setdefault(label, (left, top, right, bottom, node.attrib.get("clickable")))
+for label in ("Bibliothèque", "Découvrir"):
+    if label not in bounds_by_label:
+        Path("artifacts/tv-accessibility-hierarchy.xml").write_text(hierarchy, encoding="utf-8")
+        raise SystemExit(f"Could not locate the clickable {label} tab in UIAutomator hierarchy.")
+
+def tap_tab(label):
+    left, top, right, bottom, clickable = bounds_by_label[label]
+    if right <= left or bottom <= top:
+        raise SystemExit(f"Invalid accessibility bounds for {label}: {bounds_by_label[label]}")
+    x, y = (left + right) // 2, (top + bottom) // 2
+    adb("shell", "input", "tap", str(x), str(y))
+    time.sleep(0.7)
+
+# Change away and back while row 13 remains the saved focused item and the
+# LazyColumn remains scrolled. Touch activation is supported by EngineTabBar.
+tap_tab("Découvrir")
+tap_tab("Bibliothèque")
+time.sleep(0.8)
+
+log = adb("logcat", "-d", "-s", "NuviaDesignTvDemo:I", "*:S").stdout
+Path("artifacts/tv-interaction-logcat.txt").write_text(log, encoding="utf-8")
 saved = re.findall(
-    r"viewport_saved tab=library;reason=tab_change;item=([^;]+);index=(\\d+);offset=(\\d+)",
+    r"viewport_saved tab=library;reason=tab_change;item=([^;]+);index=(\d+);offset=(\d+)",
     log,
 )
 restored = re.findall(
-    r"viewport_restored tab=library;item=([^;]+);index=(\\d+);offset=(\\d+)",
+    r"viewport_restored tab=library;item=([^;]+);index=(\d+);offset=(\d+)",
     log,
 )
 if not saved:
@@ -157,33 +172,30 @@ if (restored_item, restored_index, restored_offset) != (saved_item, saved_index,
         f"saved={(saved_item, saved_index, saved_offset)} "
         f"restored={(restored_item, restored_index, restored_offset)}"
     )
+
+png = subprocess.run(["adb", "exec-out", "screencap", "-p"], check=True, capture_output=True, timeout=30).stdout
+if len(png) < 24 or png[:8] != bytes([137, 80, 78, 71, 13, 10, 26, 10]) or png[12:16] != b"IHDR":
+    raise SystemExit("TV screenshot is not a valid PNG.")
+width, height = struct.unpack(">II", png[16:24])
+Path("artifacts/tv-demo.png").write_bytes(png)
+Path("artifacts/tv-screenshot-dimensions.txt").write_text(
+    f"width={width}\nheight={height}\nbytes={len(png)}\n", encoding="utf-8"
+)
+if (width, height) != (1920, 1080):
+    raise SystemExit(f"TV screenshot must be 1920x1080, got {width}x{height}.")
 Path("artifacts/tv-viewport-restore-proof.txt").write_text(
-    "tab=library\\n"
-    f"focused_item={saved_item}\\n"
-    f"first_visible_index={saved_index}\\n"
-    f"scroll_offset_px={saved_offset}\\n"
-    "away_and_back=true\\n"
-    "focus_and_scroll_restored=true\\n",
+    "tab=library\n"
+    f"focused_item={saved_item}\n"
+    f"first_visible_index={saved_index}\n"
+    f"scroll_offset_px={saved_offset}\n"
+    "away_and_back=true\n"
+    "focus_and_scroll_restored=true\n",
     encoding="utf-8",
 )
 print(
     "Viewport restore passed: "
     f"item={saved_item}, index={saved_index}, offset_px={saved_offset}"
 )
-PY
-adb exec-out screencap -p > artifacts/tv-demo.png
-python3 - <<'PY'
-import struct
-from pathlib import Path
-png = Path("artifacts/tv-demo.png").read_bytes()
-if len(png) < 24 or png[:8] != bytes([137, 80, 78, 71, 13, 10, 26, 10]) or png[12:16] != b"IHDR":
-    raise SystemExit("TV screenshot is not a valid PNG.")
-width, height = struct.unpack(">II", png[16:24])
-Path("artifacts/tv-screenshot-dimensions.txt").write_text(
-    f"width={width}\nheight={height}\nbytes={len(png)}\n", encoding="utf-8"
-)
-if (width, height) != (1920, 1080):
-    raise SystemExit(f"TV screenshot must be 1920x1080, got {width}x{height}.")
 PY
 adb logcat -d --pid="$PID" > artifacts/tv-app-logcat.txt
 timeout 75s adb shell dumpsys -t 60 meminfo "$PACKAGE" > artifacts/tv-meminfo.txt
