@@ -82,7 +82,7 @@ class PrefetchCoordinatorTest {
         try {
             coordinator.request(1).completion.get(2, TimeUnit.SECONDS)
             coordinator.request(2).completion.get(2, TimeUnit.SECONDS)
-            coordinator.request(1) // refresh access order
+            coordinator.request(1).completion.get(2, TimeUnit.SECONDS) // await refresh before testing eviction order
             coordinator.request(3).completion.get(2, TimeUnit.SECONDS)
             assertEquals(1, coordinator.cachedEntryCount())
             assertEquals(3L, coordinator.cachedBytes())
