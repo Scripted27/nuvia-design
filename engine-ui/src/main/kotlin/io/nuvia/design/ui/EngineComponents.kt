@@ -226,8 +226,10 @@ fun EngineTabBar(
 ) {
     val requesters = remember(tabs) { tabs.map { FocusRequester() } }
     val navigationTabs = remember(tabs) { tabs.map { TabNavigationEntry(it.id, it.enabled) } }
-    LaunchedEffect(requestInitialFocus, requesters) {
-        if (requestInitialFocus) requesters.firstOrNull()?.requestFocus()
+    LaunchedEffect(requestInitialFocus, requesters, selectedTabFocusRequester) {
+        if (requestInitialFocus) {
+            (selectedTabFocusRequester ?: requesters.firstOrNull())?.requestFocus()
+        }
     }
 
     Row(
