@@ -9,22 +9,30 @@ mkdir -p artifacts
 adb shell pidof "$PACKAGE" >/dev/null
 
 # The viewport smoke leaves focus on library-item-13. Walk focus back to
-# the tab bar with real D-pad UP input instead of force-stopping/relaunching:
-# a cold relaunch does not reliably re-request Compose initial focus on API 36.
+# the selected Library tab with real D-pad UP input. Then move LEFT once to
+# Home and verify focus follows selection before beginning the benchmark.
 adb logcat -c
 TAB_FOCUS_READY=0
 for attempt in $(seq 1 20); do
   adb shell input keyevent 19
   sleep 0.30
   APP_LOG="$(adb logcat -d -s NuviaDesignTvDemo:I '*:S' 2>/dev/null || true)"
-  if printf '%s\\n' "$APP_LOG" | grep -Fq 'focused_tab=home;selected_tab=home'; then
+  if printf '%s\\n' "$APP_LOG" | grep -Fq 'focused_tab=library;selected_tab=library'; then
     TAB_FOCUS_READY=1
     break
   fi
 done
 if [ "$TAB_FOCUS_READY" -ne 1 ]; then
   adb logcat -d -t 12000 > artifacts/benchmark-tv-focus-handoff-logcat.txt || true
-  echo "TV benchmark could not move D-pad focus from the list back to the Home tab." >&2
+  echo "TV benchmark could not return D-pad focus from the list to the selected Library tab." >&2
+  exit 1
+fi
+adb shell input keyevent 21
+sleep 0.30
+APP_LOG="$(adb logcat -d -s NuviaDesignTvDemo:I '*:S' 2>/dev/null || true)"
+if ! printf '%s\\n' "$APP_LOG" | grep -Fq 'focused_tab=home;selected_tab=home'; then
+  adb logcat -d -t 12000 > artifacts/benchmark-tv-focus-handoff-logcat.txt || true
+  echo "D-pad LEFT did not move focus from Library to Home after returning from the list." >&2
   exit 1
 fi
 printf '%s\\n' "$APP_LOG" > artifacts/benchmark-tv-focus-handoff-logcat.txt
