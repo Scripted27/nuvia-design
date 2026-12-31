@@ -120,16 +120,16 @@ jobs:
           mkdir -p "$HOME/.android"
           if [ ! -s "$HOME/.android/adbkey" ]; then adb keygen "$HOME/.android/adbkey"; fi
           export ADB_VENDOR_KEYS="$HOME/.android/adbkey"
+          export ANDROID_SERIAL=emulator-5556
           adb kill-server >/dev/null 2>&1 || true
           adb start-server
-          export ANDROID_SERIAL=emulator-5556
           "$ANDROID_HOME/emulator/emulator" -avd nuvia-tv-ci -port 5556 -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 1536 > artifacts/tv-emulator.log 2>&1 &
           TV_EMULATOR_PID=$!
           echo "$TV_EMULATOR_PID" > artifacts/tv-emulator.pid
           trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
           BOOTED=0
           for attempt in $(seq 1 180); do
-            if [ "$(adb get-state 2>/dev/null || true)" = "device" ] && timeout 10s adb shell getprop sys.boot_completed 2>/dev/null | grep -q '^1'; then
+            if [ "$(adb -s "$ANDROID_SERIAL" get-state 2>/dev/null || true)" = "device" ] && timeout 10s adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | grep -q '^1'; then
               BOOTED=1
               break
             fi
@@ -148,21 +148,36 @@ jobs:
           fi
           PACKAGE_MANAGER_READY=0
           for attempt in $(seq 1 60); do
-            if timeout 10s adb shell cmd package list packages >/dev/null 2>&1; then
+            if timeout 10s adb -s "$ANDROID_SERIAL" shell cmd package list packages >/dev/null 2>&1; then
               PACKAGE_MANAGER_READY=1
               break
             fi
             sleep 1
           done
           if [ "$PACKAGE_MANAGER_READY" -ne 1 ]; then
-            adb logcat -d -t 16000 > artifacts/tv-boot-logcat.txt || true
+            adb -s "$ANDROID_SERIAL" logcat -d -t 16000 > artifacts/tv-boot-logcat.txt 2>&1 || true
             echo "Android TV PackageManager remained unavailable." >&2
             exit 1
           fi
-          adb shell wm size 1920x1080
-          adb shell wm density 320
-          adb shell wm size > artifacts/tv-display-size.txt
-          adb shell wm density > artifacts/tv-display-density.txt
+          DISPLAY_CONFIGURED=0
+          for attempt in $(seq 1 8); do
+            if timeout 20s adb -s "$ANDROID_SERIAL" shell wm size 1920x1080 && timeout 20s adb -s "$ANDROID_SERIAL" shell wm density 320; then
+              DISPLAY_CONFIGURED=1
+              break
+            fi
+            adb reconnect offline >/dev/null 2>&1 || true
+            timeout 20s adb -s "$ANDROID_SERIAL" wait-for-device >/dev/null 2>&1 || true
+            sleep 2
+          done
+          if [ "$DISPLAY_CONFIGURED" -ne 1 ]; then
+            adb devices -l > artifacts/tv-adb-devices.txt 2>&1 || true
+            adb -s "$ANDROID_SERIAL" logcat -d -t 12000 > artifacts/tv-display-setup-logcat.txt 2>&1 || true
+            tail -n 200 artifacts/tv-emulator.log || true
+            echo "Android TV emulator ADB did not remain stable while configuring the display." >&2
+            exit 1
+          fi
+          adb -s "$ANDROID_SERIAL" shell wm size > artifacts/tv-display-size.txt
+          adb -s "$ANDROID_SERIAL" shell wm density > artifacts/tv-display-density.txt
           bash tools/run-tv-demo-smoke.sh
           bash tools/run-render-benchmark.sh
       - name: Upload demo evidence
