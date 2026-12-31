@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: engine-core-${{ github.ref }}-${{ github.sha }}
+  group: engine-core-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
