@@ -92,8 +92,9 @@ fun HeroBanner(
         if (lifecycleStarted && !motionTokens.reduceMotion && items.size > 1) {
             while (true) {
                 delay(motionTokens.rotationIntervalMs)
-                displayedIndex = nextHeroArtworkIndex(displayedIndex, items.size)
-                latestArtworkChanged(items[displayedIndex])
+                val nextIndex = nextHeroArtworkIndex(displayedIndex, items.size)
+                displayedIndex = nextIndex
+                latestArtworkChanged(items[nextIndex])
             }
         }
     }
