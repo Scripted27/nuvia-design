@@ -265,6 +265,8 @@ private fun TvDemoScreen() {
                     },
                 )
 
+                PresentationCustomizationShowcase()
+
                 EngineTabBar(
                     tabs = tabs,
                     navigation = navigation,
