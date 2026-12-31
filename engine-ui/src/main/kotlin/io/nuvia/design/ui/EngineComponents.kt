@@ -20,6 +20,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,9 +63,14 @@ fun EngineTheme(
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
+    val darkTheme = when (tokens.themeMode) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+        ThemeMode.SYSTEM -> systemDark
+    }
     val palette = visualTokens.colorsFor(tokens.themeMode, systemDark)
     MaterialTheme(
-        colorScheme = colorScheme ?: palette.toComposeColorScheme(),
+        colorScheme = colorScheme ?: palette.toComposeColorScheme(darkTheme),
         typography = visualTokens.typography.toComposeTypography(),
         content = content,
     )
@@ -241,13 +247,32 @@ fun EnginePanel(
     )
 }
 
-internal fun ColorPaletteTokens.toComposeColorScheme(): ColorScheme = lightColorScheme(
-    primary = Color(primary.toInt()), onPrimary = Color(onPrimary.toInt()),
-    background = Color(background.toInt()), onBackground = Color(text.toInt()),
-    surface = Color(surface.toInt()), onSurface = Color(text),
-    surfaceVariant = Color(elevatedSurface.toInt()), onSurfaceVariant = Color(secondaryText.toInt()),
-    outline = Color(outline.toInt()), secondary = Color(focus.toInt()),
-)
+internal fun ColorPaletteTokens.toComposeColorScheme(darkTheme: Boolean): ColorScheme {
+    val colors = arrayOf(
+        Color(primary.toInt()), Color(onPrimary.toInt()),
+        Color(background.toInt()), Color(text.toInt()),
+        Color(surface.toInt()), Color(text.toInt()),
+        Color(elevatedSurface.toInt()), Color(secondaryText.toInt()),
+        Color(outline.toInt()), Color(focus.toInt()),
+    )
+    return if (darkTheme) {
+        darkColorScheme(
+            primary = colors[0], onPrimary = colors[1],
+            background = colors[2], onBackground = colors[3],
+            surface = colors[4], onSurface = colors[5],
+            surfaceVariant = colors[6], onSurfaceVariant = colors[7],
+            outline = colors[8], secondary = colors[9],
+        )
+    } else {
+        lightColorScheme(
+            primary = colors[0], onPrimary = colors[1],
+            background = colors[2], onBackground = colors[3],
+            surface = colors[4], onSurface = colors[5],
+            surfaceVariant = colors[6], onSurfaceVariant = colors[7],
+            outline = colors[8], secondary = colors[9],
+        )
+    }
+}
 
 internal fun io.nuvia.design.core.TypographyTokens.toComposeTypography(): Typography = Typography(
     bodyLarge = TextStyle(fontSize = bodySizeSp.sp, lineHeight = bodyLineHeightSp.sp),
