@@ -1,8 +1,9 @@
 package io.nuvia.design.core
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.assertFailsWith
 
 class TypographyCustomizationTokensTest {
     @Test
@@ -84,7 +85,7 @@ class TypographyCustomizationTokensTest {
 
     @Test
     fun rejectsInvalidTypographyControlsAndNonOpaqueContrastBackgrounds() {
-        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+        assertFailsWith<IllegalArgumentException> {
             TypographyCustomizationTokens(fontWeight = 650)
         }
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
