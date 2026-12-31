@@ -98,6 +98,7 @@ data class VisualTokens(
     val darkColors: ColorPaletteTokens = ColorPalettes.dark,
     val spacing: SpacingTokens = SpacingTokens(),
     val typography: TypographyTokens = TypographyTokens(),
+    val animation: AnimationTokens = AnimationTokens(),
 ) {
     fun colorsFor(mode: ThemeMode, systemDark: Boolean): ColorPaletteTokens =
         when (mode) {
@@ -105,4 +106,8 @@ data class VisualTokens(
             ThemeMode.DARK -> darkColors
             ThemeMode.SYSTEM -> if (systemDark) darkColors else lightColors
         }
+
+    /** Resolves a caller-selected hardware tier without probing platform APIs. */
+    fun forHardware(profile: HardwareProfile): VisualTokens =
+        copy(animation = animation.forHardware(profile))
 }
