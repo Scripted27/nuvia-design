@@ -2,11 +2,13 @@ package io.nuvia.design.ui
 
 import androidx.compose.ui.graphics.Color
 import io.nuvia.design.core.ColorPalettes
+import io.nuvia.design.core.HeroScrollPolicy
 import io.nuvia.design.core.SpacingTokens
 import io.nuvia.design.core.ThemeMode
 import io.nuvia.design.core.TypographyTokens
 import io.nuvia.design.core.VisualTokens
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFailsWith
 import org.junit.Test
 
 class VisualTokenAdapterTest {
@@ -47,5 +49,34 @@ class VisualTokenAdapterTest {
         assertEquals(10f, spacing.sm)
         assertEquals(18f, spacing.lg)
         assertEquals(28f, spacing.xl)
+    }
+}
+
+
+class HeroBannerContractTest {
+    @Test
+    fun scrollAlphaUsesCorePositiveFloor() {
+        assertEquals(1f, HeroScrollPolicy.alpha(0f, 420f))
+        assertEquals(0.5f, HeroScrollPolicy.alpha(210f, 420f))
+        assertEquals(HeroScrollPolicy.MINIMUM_ALPHA, HeroScrollPolicy.alpha(10_000f, 420f))
+    }
+
+    @Test
+    fun bannerConfigurationRejectsInvalidInputs() {
+        assertFailsWith<IllegalArgumentException> {
+            validateHeroBannerConfiguration(0, 8_000L, 700, 420f, HeroScrollPolicy.MINIMUM_ALPHA)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            validateHeroBannerConfiguration(2, 0L, 700, 420f, HeroScrollPolicy.MINIMUM_ALPHA)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            validateHeroBannerConfiguration(2, 8_000L, -1, 420f, HeroScrollPolicy.MINIMUM_ALPHA)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            validateHeroBannerConfiguration(2, 8_000L, 700, 0f, HeroScrollPolicy.MINIMUM_ALPHA)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            validateHeroBannerConfiguration(2, 8_000L, 700, 420f, 0.2f)
+        }
     }
 }
