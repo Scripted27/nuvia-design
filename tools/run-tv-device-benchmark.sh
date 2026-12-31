@@ -163,6 +163,9 @@ p50 = milliseconds(r"^50th percentile:\s*([0-9.]+)ms", "p50")
 p90 = milliseconds(r"^90th percentile:\s*([0-9.]+)ms", "p90")
 p95 = milliseconds(r"^95th percentile:\s*([0-9.]+)ms", "p95")
 
+def pct(values, p):
+    return values[round((len(values) - 1) * p)]
+
 def stage_percentiles(start_field, end_field):
     values = sorted((int(row[end_field]) - int(row[start_field])) / 1e6
                     for row in rows
@@ -192,8 +195,6 @@ duration_seconds = (int(os.environ["BENCHMARK_END_NS"]) - int(os.environ["BENCHM
 if total < 300 or janky > total:
     raise SystemExit(f"Invalid gfxinfo summary: total={total}, janky={janky}.")
 latencies = sorted((int(row["FrameCompleted"]) - int(row["IntendedVsync"])) / 1e6 for row in rows)
-def pct(values, p):
-    return values[round((len(values) - 1) * p)]
 mem = (out / "meminfo-raw.txt").read_text(errors="replace")
 mm = re.search(r"TOTAL PSS:\s*(\d+)\s+TOTAL RSS:\s*(\d+)", mem)
 if not mm:
