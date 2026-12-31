@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -166,7 +168,7 @@ private fun TvDemoScreen() {
                     horizontalArrangement = Arrangement.spacedBy(30.dp),
                 ) {
                     Column(
-                        Modifier.weight(1f),
+                        Modifier.weight(1f).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
                         Text(
@@ -196,7 +198,7 @@ private fun TvDemoScreen() {
                     EnginePanel(
                         tokens = tokens,
                         opacity = effects.opacity,
-                        modifier = Modifier,
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
                         width = tokens.menus.widthDp.dp,
                         maxHeight = tokens.menus.heightDp.dp,
                         containerColor = Panel,
