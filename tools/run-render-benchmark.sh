@@ -74,21 +74,48 @@ durations = sorted((int(row["FrameCompleted"]) - int(row["IntendedVsync"])) / 1_
                    for row in rows)
 if len(durations) < 300:
     raise SystemExit(f"Need >=300 valid completed frames; got {len(durations)} across {len(snapshots)} snapshots.")
-def pct(p):
-    return durations[round((len(durations) - 1) * p)]
-jank = sum(value > 16.6667 for value in durations)
-out = ("benchmark=continuous sustained D-pad focus navigation\n"
-       "renderer_scope=GitHub Actions API 35 AOSP emulator; SwiftShader software renderer only\n"
-       "warmup=excluded (5 seconds plus four directional focus events)\n"
-       f"framestats_snapshots={len(snapshots)}\n"
-       f"valid_completed_frames={len(durations)}\n"
-       f"janky_over_16_67ms={jank}\n"
-       f"janky_percent={jank / len(durations) * 100:.2f}\n"
-       f"p50_frame_ms={pct(.50):.3f}\n"
-       f"p90_frame_ms={pct(.90):.3f}\n"
-       f"p95_frame_ms={pct(.95):.3f}\n"
-       f"max_frame_ms={max(durations):.3f}\n"
-       "source=deduplicated raw framestats IntendedVsync to FrameCompleted; Flags=0; key=FrameTimelineVsyncId\n")
+def pct(values, p):
+    return values[round((len(values) - 1) * p)]
+# Use gfxinfo's own frame-time histogram and jank classification as authoritative.
+# FrameCompleted - IntendedVsync is separately reported as completion latency,
+# not mislabeled as a frame duration or used as a 16.67 ms jank threshold.
+summary = Path("artifacts/benchmark-gfxinfo-summary-raw.txt").read_text(errors="replace")
+import re
+def required_int(pattern, label):
+    match = re.search(pattern, summary, re.MULTILINE)
+    if not match:
+        raise SystemExit(f"Missing {label} in raw gfxinfo summary.")
+    return int(match.group(1))
+summary_frames = required_int(r"^Total frames rendered:\\s*(\\d+)", "total frame count")
+summary_janky = required_int(r"^Janky frames:\\s*(\\d+)", "janky frame count")
+def required_ms(pattern, label):
+    match = re.search(pattern, summary, re.MULTILINE)
+    if not match:
+        raise SystemExit(f"Missing {label} in raw gfxinfo summary.")
+    return float(match.group(1))
+frame_p50 = required_ms(r"^50th percentile:\\s*([0-9.]+)ms", "p50")
+frame_p90 = required_ms(r"^90th percentile:\\s*([0-9.]+)ms", "p90")
+frame_p95 = required_ms(r"^95th percentile:\\s*([0-9.]+)ms", "p95")
+if summary_frames < 300:
+    raise SystemExit(f"gfxinfo summary reports only {summary_frames} frames; need >=300.")
+if summary_janky > summary_frames:
+    raise SystemExit("gfxinfo janky-frame count exceeds total frames.")
+out = ("benchmark=continuous sustained D-pad focus navigation\\n"
+       "renderer_scope=GitHub Actions API 35 AOSP emulator; SwiftShader software renderer only\\n"
+       "warmup=excluded (5 seconds plus four directional focus events)\\n"
+       f"framestats_snapshots={len(snapshots)}\\n"
+       f"valid_completed_frames={len(durations)}\\n"
+       f"gfxinfo_total_frames={summary_frames}\\n"
+       f"gfxinfo_janky_frames={summary_janky}\\n"
+       f"gfxinfo_janky_percent={summary_janky / summary_frames * 100:.2f}\\n"
+       f"gfxinfo_frame_time_p50_ms={frame_p50:.3f}\\n"
+       f"gfxinfo_frame_time_p90_ms={frame_p90:.3f}\\n"
+       f"gfxinfo_frame_time_p95_ms={frame_p95:.3f}\\n"
+       f"completion_latency_p50_ms={pct(durations, .50):.3f}\\n"
+       f"completion_latency_p90_ms={pct(durations, .90):.3f}\\n"
+       f"completion_latency_p95_ms={pct(durations, .95):.3f}\\n"
+       f"completion_latency_max_ms={max(durations):.3f}\\n"
+       "source=raw framestats deduplicated by FrameTimelineVsyncId; frame-time percentiles/jank copied from raw dumpsys gfxinfo summary\\n")
 Path("artifacts/benchmark-measurements.txt").write_text(out, encoding="utf-8")
 print(out)
 PY
