@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,18 +17,28 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +52,8 @@ import io.nuvia.design.core.RenderCapabilities
 import io.nuvia.design.core.SurfaceEffectSpec
 import io.nuvia.design.core.TabFocusPolicy
 import io.nuvia.design.core.TabNavigationState
+import io.nuvia.design.core.TabViewportMemory
+import io.nuvia.design.core.TabViewportState
 import io.nuvia.design.core.ThemeMode
 import io.nuvia.design.core.resolve
 import io.nuvia.design.ui.EnginePanel
@@ -76,6 +89,60 @@ private fun TvDemoScreen() {
         mutableStateOf(TabNavigationState(selectedTabId = "home"))
     }
     val selected = tabs.firstOrNull { it.id == navigation.selectedTabId } ?: tabs.first()
+    val listStates = remember {
+        tabs.associate { it.id to LazyListState() }
+    }
+    val viewportMemory = remember { TabViewportMemory(maxTabs = tabs.size) }
+    val focusedItemIds = remember { mutableStateMapOf<String, String>() }
+    val itemFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
+    val itemsByTab = remember(tabs) {
+        tabs.associate { tab ->
+            tab.id to List(24) { index -> "${tab.id}-item-${index + 1}" }
+        }
+    }
+
+    fun saveViewport(tabId: String) {
+        val listState = listStates.getValue(tabId)
+        viewportMemory.save(
+            tabId,
+            TabViewportState(
+                focusedItemId = focusedItemIds[tabId],
+                firstVisibleItemIndex = listState.firstVisibleItemIndex,
+                firstVisibleItemScrollOffsetPx = listState.firstVisibleItemScrollOffset,
+            ),
+        )
+    }
+
+    LaunchedEffect(selected.id) {
+        val snapshot = viewportMemory.restore(selected.id) ?: return@LaunchedEffect
+        val listState = listStates.getValue(selected.id)
+        listState.scrollToItem(
+            index = snapshot.firstVisibleItemIndex.coerceAtMost(itemsByTab.getValue(selected.id).size),
+            scrollOffset = snapshot.firstVisibleItemScrollOffsetPx,
+        )
+        val focusedItemId = snapshot.focusedItemId
+        if (focusedItemId != null) {
+            withFrameNanos { }
+            val requester = itemFocusRequesters[focusedItemId]
+            if (requester != null) {
+                requester.requestFocus()
+                Log.i(
+                    TAG,
+                    "viewport_restored tab=${selected.id};item=$focusedItemId;" +
+                        "index=${snapshot.firstVisibleItemIndex};offset=${snapshot.firstVisibleItemScrollOffsetPx}",
+                )
+            } else {
+                Log.w(TAG, "viewport_restore_focus_requester_missing tab=${selected.id};item=$focusedItemId")
+            }
+        } else {
+            Log.i(
+                TAG,
+                "viewport_restored tab=${selected.id};item=none;" +
+                    "index=${snapshot.firstVisibleItemIndex};offset=${snapshot.firstVisibleItemScrollOffsetPx}",
+            )
+        }
+    }
+
     val tokens = remember {
         DesignTokens(
             icons = IconTokens(),
@@ -142,7 +209,12 @@ private fun TvDemoScreen() {
                 EngineTabBar(
                     tabs = tabs,
                     navigation = navigation,
-                    onNavigationChange = { navigation = it },
+                    onNavigationChange = { next ->
+                        if (next.selectedTabId != navigation.selectedTabId) {
+                            saveViewport(navigation.selectedTabId)
+                        }
+                        navigation = next
+                    },
                     policy = TabFocusPolicy.FOCUS_SELECT,
                     modifier = Modifier.fillMaxWidth(),
                     colors = EngineTabBarDefaults.colors(
@@ -168,32 +240,89 @@ private fun TvDemoScreen() {
                     Modifier.fillMaxWidth().weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(30.dp),
                 ) {
-                    Column(
-                        Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                    LazyColumn(
+                        state = listStates.getValue(selected.id),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text(
-                            "Un contrat portable, rendu TV réel.",
-                            color = Color.White,
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            "EngineTabBar sélectionne l’onglet dès le focus D-pad. Le moteur fournit tokens, navigation et repli des effets.",
-                            color = Muted,
-                            fontSize = 16.sp,
-                        )
-                        Text(
-                            "SELECTED_TAB=" + selected.label,
-                            color = Accent,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            "D-PAD gauche/droite : changer d’onglet  •  OK : activer",
-                            color = Muted,
-                            fontSize = 13.sp,
-                        )
+                        item(key = "intro-${selected.id}") {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(
+                                    "Un contrat portable, rendu TV réel.",
+                                    color = Color.White,
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    "Chaque onglet conserve sa position et son élément focalisé lors du changement de section.",
+                                    color = Muted,
+                                    fontSize = 16.sp,
+                                )
+                                Text(
+                                    "ONGLET ACTIF = ${selected.label}",
+                                    color = Accent,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    "D-PAD : parcourir les éléments ; haut/bas : déplacer le focus.",
+                                    color = Muted,
+                                    fontSize = 13.sp,
+                                )
+                            }
+                        }
+                        itemsIndexed(
+                            items = itemsByTab.getValue(selected.id),
+                            key = { _, itemId -> itemId },
+                        ) { index, itemId ->
+                            val requester = remember(itemId) {
+                                FocusRequester().also { itemFocusRequesters[itemId] = it }
+                            }
+                            DisposableEffect(itemId, requester) {
+                                onDispose {
+                                    if (itemFocusRequesters[itemId] === requester) {
+                                        itemFocusRequesters.remove(itemId)
+                                    }
+                                }
+                            }
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(requester)
+                                    .onFocusChanged { focusState ->
+                                        if (focusState.isFocused) {
+                                            focusedItemIds[selected.id] = itemId
+                                            val listState = listStates.getValue(selected.id)
+                                            viewportMemory.save(
+                                                selected.id,
+                                                TabViewportState(
+                                                    focusedItemId = itemId,
+                                                    firstVisibleItemIndex = listState.firstVisibleItemIndex,
+                                                    firstVisibleItemScrollOffsetPx = listState.firstVisibleItemScrollOffset,
+                                                ),
+                                            )
+                                            Log.i(TAG, "viewport_saved tab=${selected.id};item=$itemId;row=$index")
+                                        }
+                                    }
+                                    .focusable()
+                                    .background(Panel, RoundedCornerShape(14.dp))
+                                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = itemId,
+                                        color = Color.White,
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        text = "Élément ${index + 1} — focus et position mémorisés",
+                                        color = Muted,
+                                        fontSize = 14.sp,
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     EnginePanel(
@@ -213,6 +342,7 @@ private fun TvDemoScreen() {
                         Text("Flou demandé : 22 dp / opacité : 0,88", color = Muted, fontSize = 16.sp)
                         Text("Fallback actif : " + effects.usedFallback, color = Accent, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(6.dp))
+                        Text("Mémoire viewport LRU : ${viewportMemory.size()}/${tabs.size} onglets", color = Accent, fontSize = 15.sp)
                         Text("API Android TV indépendante de Nuvia TV", color = Muted, fontSize = 15.sp)
                     }
                 }
