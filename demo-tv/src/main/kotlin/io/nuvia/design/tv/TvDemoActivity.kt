@@ -88,6 +88,7 @@ private fun TvDemoScreen() {
     var navigation by remember {
         mutableStateOf(TabNavigationState(selectedTabId = "home"))
     }
+    var tabBarHasFocus by remember { mutableStateOf(false) }
     val selected = tabs.firstOrNull { it.id == navigation.selectedTabId } ?: tabs.first()
     val listStates = remember {
         tabs.associate { it.id to LazyListState() }
@@ -126,16 +127,24 @@ private fun TvDemoScreen() {
         val focusedItemId = snapshot.focusedItemId
         if (focusedItemId != null) {
             withFrameNanos { }
-            val requester = itemFocusRequesters[focusedItemId]
-            if (requester != null) {
-                requester.requestFocus()
+            if (tabBarHasFocus) {
                 Log.i(
                     TAG,
                     "viewport_restored tab=${selected.id};item=$focusedItemId;" +
-                        "index=${snapshot.firstVisibleItemIndex};offset=${snapshot.firstVisibleItemScrollOffsetPx}",
+                        "index=${snapshot.firstVisibleItemIndex};offset=${snapshot.firstVisibleItemScrollOffsetPx};focus=tab_bar",
                 )
             } else {
-                Log.w(TAG, "viewport_restore_focus_requester_missing tab=${selected.id};item=$focusedItemId")
+                val requester = itemFocusRequesters[focusedItemId]
+                if (requester != null) {
+                    requester.requestFocus()
+                    Log.i(
+                        TAG,
+                        "viewport_restored tab=${selected.id};item=$focusedItemId;" +
+                            "index=${snapshot.firstVisibleItemIndex};offset=${snapshot.firstVisibleItemScrollOffsetPx}",
+                    )
+                } else {
+                    Log.w(TAG, "viewport_restore_focus_requester_missing tab=${selected.id};item=$focusedItemId")
+                }
             }
         } else {
             Log.i(
@@ -235,6 +244,7 @@ private fun TvDemoScreen() {
                     fontSize = 18.sp,
                     requestInitialFocus = true,
                     onTabFocus = { id ->
+                        tabBarHasFocus = true
                         Log.i(TAG, "focused_tab=$id;selected_tab=$id")
                     },
                 )
@@ -294,6 +304,7 @@ private fun TvDemoScreen() {
                                     .focusRequester(requester)
                                     .onFocusChanged { focusState ->
                                         if (focusState.isFocused) {
+                                            tabBarHasFocus = false
                                             focusedItemIds[selected.id] = itemId
                                             val listState = listStates.getValue(selected.id)
                                             viewportMemory.save(
