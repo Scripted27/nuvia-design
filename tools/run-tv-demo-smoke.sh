@@ -72,16 +72,7 @@ if [ -z "$PID" ] || [ -z "$FOREGROUND" ] || [ -z "$WINDOW_FOCUSED" ]; then
   exit 1
 fi
 TV_END_NS="$(python3 -c 'import time; print(time.monotonic_ns())')"
-python3 - "$TV_START_NS" "$TV_END_NS" <<'PY'
-import sys
-from pathlib import Path
-elapsed = (int(sys.argv[2]) - int(sys.argv[1])) / 1_000_000
-Path("artifacts/tv-startup-measurement.txt").write_text(
-    f"host_monotonic_startup_ms={elapsed:.1f}\n"
-    "ready_condition=process + resumed activity + focused window\n",
-    encoding="utf-8",
-)
-PY
+python3 -c 'import sys; from pathlib import Path; elapsed = (int(sys.argv[2]) - int(sys.argv[1])) / 1_000_000; Path("artifacts/tv-startup-measurement.txt").write_text(f"host_monotonic_startup_ms={elapsed:.1f}\\nready_condition=process + resumed activity + focused window\\n", encoding="utf-8")' "$TV_START_NS" "$TV_END_NS"
 printf 'pid=%s\n' "$PID" > artifacts/tv-process.txt
 printf '%s\n' "$FOREGROUND" > artifacts/tv-activity-state.txt
 printf '%s\n' "$WINDOW_FOCUSED" > artifacts/tv-window-focus.txt
