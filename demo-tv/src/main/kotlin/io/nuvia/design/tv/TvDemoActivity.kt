@@ -54,6 +54,7 @@ import io.nuvia.design.core.TabNavigationEvent
 import io.nuvia.design.core.TabNavigationState
 import io.nuvia.design.core.ThemeMode
 import io.nuvia.design.core.reduceTabNavigation
+import io.nuvia.design.core.resolve
 
 private const val TAG = "NuviaDesignTvDemo"
 private val Ink = Color(0xFF080D18)
