@@ -54,8 +54,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.9.4"
-      - name: Test core and build Compose demo
-        run: bash tools/test-tv-device-benchmark-syntax.sh && gradle --no-daemon --console=plain --info clean :engine-core:test :demo-android:assembleDebug :demo-tv:assembleDebug :demo-tv:assembleRelease
+      - name: Test core and UI, build Compose demo
+        run: bash tools/test-tv-device-benchmark-syntax.sh && gradle --no-daemon --console=plain --info clean :engine-core:test :engine-ui:test :demo-android:assembleDebug :demo-tv:assembleDebug :demo-tv:assembleRelease
       - name: Record optimized Android TV APK size
         run: |
           set -Eeuo pipefail
