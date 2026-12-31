@@ -8,7 +8,7 @@ import io.nuvia.design.core.ThemeMode
 import io.nuvia.design.core.TypographyTokens
 import io.nuvia.design.core.VisualTokens
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFailsWith
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class VisualTokenAdapterTest {
@@ -63,19 +63,19 @@ class HeroBannerContractTest {
 
     @Test
     fun bannerConfigurationRejectsInvalidInputs() {
-        assertFailsWith<IllegalArgumentException> {
+        assertThrows(IllegalArgumentException::class.java) {
             validateHeroBannerConfiguration(0, 8_000L, 700, 420f, HeroScrollPolicy.MINIMUM_ALPHA)
         }
-        assertFailsWith<IllegalArgumentException> {
+        assertThrows(IllegalArgumentException::class.java) {
             validateHeroBannerConfiguration(2, 0L, 700, 420f, HeroScrollPolicy.MINIMUM_ALPHA)
         }
-        assertFailsWith<IllegalArgumentException> {
+        assertThrows(IllegalArgumentException::class.java) {
             validateHeroBannerConfiguration(2, 8_000L, -1, 420f, HeroScrollPolicy.MINIMUM_ALPHA)
         }
-        assertFailsWith<IllegalArgumentException> {
+        assertThrows(IllegalArgumentException::class.java) {
             validateHeroBannerConfiguration(2, 8_000L, 700, 0f, HeroScrollPolicy.MINIMUM_ALPHA)
         }
-        assertFailsWith<IllegalArgumentException> {
+        assertThrows(IllegalArgumentException::class.java) {
             validateHeroBannerConfiguration(2, 8_000L, 700, 420f, 0.2f)
         }
     }
