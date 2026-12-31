@@ -66,6 +66,8 @@ import io.nuvia.design.core.TabNavigationEntry
 import io.nuvia.design.core.TabNavigationEvent
 import io.nuvia.design.core.TabNavigationState
 import io.nuvia.design.core.ThemeMode
+import io.nuvia.design.core.ThemeAppearanceTokens
+import io.nuvia.design.core.applyToColor
 import io.nuvia.design.core.reduceTabNavigation
 
 /** Shared Compose theme adapter for Android mobile and Android TV. */
@@ -74,6 +76,7 @@ fun EngineTheme(
     tokens: DesignTokens,
     visualTokens: VisualTokens = VisualTokens(),
     colorScheme: ColorScheme? = null,
+    appearance: ThemeAppearanceTokens = ThemeAppearanceTokens(),
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -82,7 +85,19 @@ fun EngineTheme(
         ThemeMode.DARK -> true
         ThemeMode.SYSTEM -> systemDark
     }
-    val palette = visualTokens.colorsFor(tokens.themeMode, systemDark)
+    val palette = visualTokens.colorsFor(tokens.themeMode, systemDark).let { source ->
+        source.copy(
+            background = appearance.applyToColor(source.background).argb,
+            surface = appearance.applyToColor(source.surface).argb,
+            elevatedSurface = appearance.applyToColor(source.elevatedSurface).argb,
+            primary = appearance.applyToColor(source.primary).argb,
+            onPrimary = appearance.applyToColor(source.onPrimary).argb,
+            text = appearance.applyToColor(source.text).argb,
+            secondaryText = appearance.applyToColor(source.secondaryText).argb,
+            outline = appearance.applyToColor(source.outline).argb,
+            focus = appearance.applyToColor(source.focus).argb,
+        )
+    }
     MaterialTheme(
         colorScheme = colorScheme ?: palette.toComposeColorScheme(darkTheme),
         typography = visualTokens.typography.toComposeTypography(),
