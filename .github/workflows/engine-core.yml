@@ -110,12 +110,16 @@ jobs:
           sdkmanager --install "emulator" "system-images;android-36;android-tv;x86_64"
           echo "no" | avdmanager create avd --force --name nuvia-tv-ci --package "system-images;android-36;android-tv;x86_64" --device "tv_1080p"
           test -x "$ANDROID_HOME/emulator/emulator"
+          mkdir -p "$HOME/.android"
+          if [ ! -s "$HOME/.android/adbkey" ]; then adb keygen "$HOME/.android/adbkey"; fi
+          export ADB_VENDOR_KEYS="$HOME/.android/adbkey"
+          adb kill-server >/dev/null 2>&1 || true
+          adb start-server
+          export ANDROID_SERIAL=emulator-5556
           "$ANDROID_HOME/emulator/emulator" -avd nuvia-tv-ci -port 5556 -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 1536 > artifacts/tv-emulator.log 2>&1 &
           TV_EMULATOR_PID=$!
           echo "$TV_EMULATOR_PID" > artifacts/tv-emulator.pid
-          export ANDROID_SERIAL=emulator-5556
           trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
-          adb start-server
           BOOTED=0
           for attempt in $(seq 1 180); do
             if [ "$(adb get-state 2>/dev/null || true)" = "device" ] && timeout 10s adb shell getprop sys.boot_completed 2>/dev/null | grep -q '^1'; then

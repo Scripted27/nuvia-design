@@ -24,7 +24,7 @@ adb shell am force-stop "$PACKAGE" || true
 timeout 45s adb shell pm list packages -3 > artifacts/tv-installed-packages.txt
 adb shell dumpsys package "$PACKAGE" > artifacts/tv-package-dump.txt 2>&1 || true
 set +e
-timeout 45s adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -p "$PACKAGE" > artifacts/tv-startup.txt 2>&1
+timeout 45s adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER > artifacts/tv-startup.txt 2>&1
 LEANBACK_STATUS=$?
 set -e
 if [ "$LEANBACK_STATUS" -ne 0 ] || ! grep -Fq "Status: ok" artifacts/tv-startup.txt; then
