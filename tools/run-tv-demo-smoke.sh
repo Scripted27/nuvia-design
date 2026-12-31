@@ -74,7 +74,8 @@ fi
 TV_END_NS="$(python3 -c 'import time; print(time.monotonic_ns())')"
 STARTUP_MS="$(python3 -c 'import sys; print((int(sys.argv[2]) - int(sys.argv[1])) / 1_000_000)' "$TV_START_NS" "$TV_END_NS")"
 printf 'host_monotonic_startup_ms=%s\nready_condition=process + resumed activity + focused window\n' "$STARTUP_MS" > artifacts/tv-startup-measurement.txt
-grep -Eq '^host_monotonic_startup_ms=[0-9]+(\\.[0-9]+)?
+grep -Eq "^host_monotonic_startup_ms=[0-9]+([.][0-9]+)?$" artifacts/tv-startup-measurement.txt
+grep -Fq 'ready_condition=process + resumed activity + focused window' artifacts/tv-startup-measurement.txt
 printf 'pid=%s\n' "$PID" > artifacts/tv-process.txt
 printf '%s\n' "$FOREGROUND" > artifacts/tv-activity-state.txt
 printf '%s\n' "$WINDOW_FOCUSED" > artifacts/tv-window-focus.txt
