@@ -265,8 +265,6 @@ private fun TvDemoScreen() {
                     },
                 )
 
-                PresentationCustomizationShowcase()
-
                 EngineTabBar(
                     tabs = tabs,
                     navigation = navigation,
@@ -403,6 +401,7 @@ private fun TvDemoScreen() {
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(24.dp),
                     ) {
                         Text("CONTRATS MOTEUR", color = Accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        PresentationCustomizationShowcase()
                         Text("TYPOGRAPHIE LIBRE — aperçu réel", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         EngineText(
                             "Serif • bleu • gras • 20 sp",
