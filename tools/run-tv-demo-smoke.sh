@@ -60,8 +60,12 @@ printf 'pid=%s\n' "$PID" > artifacts/tv-process.txt
 printf '%s\n' "$FOREGROUND" > artifacts/tv-activity-state.txt
 printf '%s\n' "$WINDOW_FOCUSED" > artifacts/tv-window-focus.txt
 sleep 3
-adb shell input keyevent 22
-sleep 1
+# Exercise real focus transitions in both directions so the five-frame smoke
+# guard measures rendered TV UI work rather than a mostly static startup frame.
+for key in 22 22 22 21 21; do
+  adb shell input keyevent "$key"
+  sleep 0.5
+done
 adb logcat -d -s NuviaDesignTvDemo:I '*:S' > artifacts/tv-interaction-logcat.txt
 grep -Fq 'focused_tab=library;selected_tab=library' artifacts/tv-interaction-logcat.txt || {
   echo "D-pad RIGHT did not move focus and selection to the Library tab." >&2
