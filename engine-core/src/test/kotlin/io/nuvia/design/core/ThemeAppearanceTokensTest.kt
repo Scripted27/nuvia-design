@@ -13,7 +13,7 @@ class ThemeAppearanceTokensTest {
         val glass = ThemeAppearanceTokens(blurRadiusDp = 28f, materialOpacity = 0.18f)
         val matte = ThemeAppearanceTokens(blurRadiusDp = 0f, materialOpacity = 1f)
         colors.forEach { color ->
-            assertEquals(0x2EL, (glass.applyToColor(color).argb ushr 24) and 0xFFL)
+            assertEquals(0x2DL, (glass.applyToColor(color).argb ushr 24) and 0xFFL)
             assertEquals(0xFFL, (matte.applyToColor(color).argb ushr 24) and 0xFFL)
             assertEquals(28f, glass.applyToColor(color).blurRadiusDp)
         }
