@@ -68,16 +68,8 @@ if [ -z "$PID" ] || [ -z "$FOREGROUND" ] || [ -z "$WINDOW_FOCUSED" ]; then
   echo "TV demo did not reach a focused foreground window on the physical device." >&2
   exit 1
 fi
-python3 - "$START_NS" "$END_NS" <<'PY'
-import sys
-from pathlib import Path
-elapsed = (int(sys.argv[2]) - int(sys.argv[1])) / 1_000_000
-Path("artifacts/tv-device/startup-measurement.txt").write_text(
-    f"host_monotonic_startup_ms={elapsed:.1f}\n"
-    "ready_condition=process + resumed activity + focused window\n",
-    encoding="utf-8",
-)
-PY
+STARTUP_MS="$(python3 -c 'import sys; print((int(sys.argv[2]) - int(sys.argv[1])) / 1_000_000)' "$START_NS" "$END_NS")"
+printf 'host_monotonic_startup_ms=%s\nready_condition=process + resumed activity + focused window\n' "$STARTUP_MS" > "$OUT/startup-measurement.txt"
 printf 'pid=%s\n' "$PID" > "$OUT/process.txt"
 printf '%s\n' "$FOREGROUND" > "$OUT/activity-state.txt"
 printf '%s\n' "$WINDOW_FOCUSED" > "$OUT/window-focus.txt"
