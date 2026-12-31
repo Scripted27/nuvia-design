@@ -107,7 +107,7 @@ fun EngineTheme(
         FontFamily(Typeface.create(fontOption.platformFamilyName, Typeface.NORMAL))
     }
     val resolvedScheme = colorScheme ?: palette.toComposeColorScheme(darkTheme)
-    val finalSurface = resolvedScheme.surface.compositeOver(resolvedScheme.background)
+    val finalSurface = resolvedScheme.surface.compositeOver(resolvedScheme.background).compositeOver(Color.Black)
     val finalSurfaceArgb = finalSurface.toArgb().toLong() and 0xFFFFFFFFL
     CompositionLocalProvider(
         LocalEngineTypographyCustomization provides typographyCustomization,
@@ -143,7 +143,7 @@ fun EngineText(
 ) {
     val typography = typographyCustomization ?: LocalEngineTypographyCustomization.current
     val effects = appearance ?: LocalEngineAppearance.current
-    val finalBackground = backgroundColor.compositeOver(backgroundBehindColor)
+    val finalBackground = backgroundColor.compositeOver(backgroundBehindColor).compositeOver(Color.Black)
     val backgroundArgb = finalBackground.toArgb().toLong() and 0xFFFFFFFFL
     val foregroundArgb = typography.resolveTextColor(backgroundArgb, effects)
     val option = FontFamilyCatalog.find(typography.fontFamilyId)
