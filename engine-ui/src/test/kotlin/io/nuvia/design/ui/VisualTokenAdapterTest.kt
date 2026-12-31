@@ -13,7 +13,7 @@ class VisualTokenAdapterTest {
     @Test
     fun semanticPaletteMapsToMaterialColorRoles() {
         val palette = ColorPalettes.dark
-        val scheme = palette.toComposeColorScheme()
+        val scheme = palette.toComposeColorScheme(darkTheme = true)
         assertEquals(Color(palette.primary.toInt()), scheme.primary)
         assertEquals(Color(palette.background.toInt()), scheme.background)
         assertEquals(Color(palette.surface.toInt()), scheme.surface)
