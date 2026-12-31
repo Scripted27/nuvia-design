@@ -103,13 +103,16 @@ private fun TvDemoScreen() {
 
     fun saveViewport(tabId: String) {
         val listState = listStates.getValue(tabId)
-        viewportMemory.save(
-            tabId,
-            TabViewportState(
-                focusedItemId = focusedItemIds[tabId],
-                firstVisibleItemIndex = listState.firstVisibleItemIndex,
-                firstVisibleItemScrollOffsetPx = listState.firstVisibleItemScrollOffset,
-            ),
+        val snapshot = TabViewportState(
+            focusedItemId = focusedItemIds[tabId],
+            firstVisibleItemIndex = listState.firstVisibleItemIndex,
+            firstVisibleItemScrollOffsetPx = listState.firstVisibleItemScrollOffset,
+        )
+        viewportMemory.save(tabId, snapshot)
+        Log.i(
+            TAG,
+            "viewport_saved tab=$tabId;reason=tab_change;item=${snapshot.focusedItemId ?: "none"};" +
+                "index=${snapshot.firstVisibleItemIndex};offset=${snapshot.firstVisibleItemScrollOffsetPx}",
         )
     }
 
@@ -301,7 +304,11 @@ private fun TvDemoScreen() {
                                                     firstVisibleItemScrollOffsetPx = listState.firstVisibleItemScrollOffset,
                                                 ),
                                             )
-                                            Log.i(TAG, "viewport_saved tab=${selected.id};item=$itemId;row=$index")
+                                            Log.i(
+                                                TAG,
+                                                "viewport_focus tab=${selected.id};item=$itemId;row=$index;" +
+                                                    "index=${listState.firstVisibleItemIndex};offset=${listState.firstVisibleItemScrollOffset}",
+                                            )
                                         }
                                     }
                                     .focusable()

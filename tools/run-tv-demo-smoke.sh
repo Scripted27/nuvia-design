@@ -80,17 +80,97 @@ printf 'pid=%s\n' "$PID" > artifacts/tv-process.txt
 printf '%s\n' "$FOREGROUND" > artifacts/tv-activity-state.txt
 printf '%s\n' "$WINDOW_FOCUSED" > artifacts/tv-window-focus.txt
 sleep 3
-# Exercise real focus transitions in both directions so the five-frame smoke
-# guard measures rendered TV UI work rather than a mostly static startup frame.
-for key in 22 22 22 21 21; do
-  adb shell input keyevent "$key"
-  sleep 0.5
+# Select Library, focus a row far enough down to force real LazyColumn scrolling,
+# leave the tab bar, switch away, then return and assert exact focus/viewport restore.
+adb shell input keyevent 22
+sleep 0.5
+for attempt in $(seq 1 20); do
+  adb logcat -d -s NuviaDesignTvDemo:I '*:S' | grep -Fq 'focused_tab=library;selected_tab=library' && break
+  sleep 0.25
 done
 adb logcat -d -s NuviaDesignTvDemo:I '*:S' > artifacts/tv-interaction-logcat.txt
 grep -Fq 'focused_tab=library;selected_tab=library' artifacts/tv-interaction-logcat.txt || {
   echo "D-pad RIGHT did not move focus and selection to the Library tab." >&2
   exit 1
 }
+adb shell input keyevent 20
+sleep 0.35
+for step in $(seq 1 12); do
+  adb shell input keyevent 20
+  sleep 0.25
+done
+adb logcat -d -s NuviaDesignTvDemo:I '*:S' > artifacts/tv-interaction-logcat.txt
+grep -Fq 'viewport_focus tab=library;item=library-item-13;row=12' artifacts/tv-interaction-logcat.txt || {
+  echo "D-pad DOWN did not focus Library row 13; focus log saved for diagnosis." >&2
+  exit 1
+}
+# Move focus back to the tab bar after scrolling the list.
+for step in $(seq 1 30); do
+  adb shell input keyevent 19
+  sleep 0.12
+done
+TAB_BAR_FOCUSED=0
+for attempt in $(seq 1 20); do
+  if adb logcat -d -s NuviaDesignTvDemo:I '*:S' | grep -Fq 'focused_tab=library;selected_tab=library'; then
+    TAB_BAR_FOCUSED=1
+    break
+  fi
+  sleep 0.25
+done
+if [ "$TAB_BAR_FOCUSED" -ne 1 ]; then
+  adb logcat -d -s NuviaDesignTvDemo:I '*:S' > artifacts/tv-interaction-logcat.txt
+  echo "D-pad UP did not return focus to the Library tab bar." >&2
+  exit 1
+fi
+# A right/left round trip changes the selected tab and returns to Library.
+adb shell input keyevent 22
+sleep 0.4
+adb shell input keyevent 21
+sleep 1
+adb logcat -d -s NuviaDesignTvDemo:I '*:S' > artifacts/tv-interaction-logcat.txt
+python3 - <<'PY'
+import re
+from pathlib import Path
+
+log = Path("artifacts/tv-interaction-logcat.txt").read_text(encoding="utf-8", errors="replace")
+saved = re.findall(
+    r"viewport_saved tab=library;reason=tab_change;item=([^;]+);index=(\\d+);offset=(\\d+)",
+    log,
+)
+restored = re.findall(
+    r"viewport_restored tab=library;item=([^;]+);index=(\\d+);offset=(\\d+)",
+    log,
+)
+if not saved:
+    raise SystemExit("No tab-change viewport_saved record for Library was emitted.")
+if not restored:
+    raise SystemExit("Returning to Library did not emit viewport_restored.")
+saved_item, saved_index, saved_offset = saved[-1]
+restored_item, restored_index, restored_offset = restored[-1]
+if saved_item != "library-item-13":
+    raise SystemExit(f"Saved focus is {saved_item}, expected library-item-13.")
+if int(saved_index) <= 0:
+    raise SystemExit(f"Saved firstVisibleItemIndex={saved_index}; the list did not prove scrolling.")
+if (restored_item, restored_index, restored_offset) != (saved_item, saved_index, saved_offset):
+    raise SystemExit(
+        "Viewport restore mismatch: "
+        f"saved={(saved_item, saved_index, saved_offset)} "
+        f"restored={(restored_item, restored_index, restored_offset)}"
+    )
+Path("artifacts/tv-viewport-restore-proof.txt").write_text(
+    "tab=library\\n"
+    f"focused_item={saved_item}\\n"
+    f"first_visible_index={saved_index}\\n"
+    f"scroll_offset_px={saved_offset}\\n"
+    "away_and_back=true\\n"
+    "focus_and_scroll_restored=true\\n",
+    encoding="utf-8",
+)
+print(
+    "Viewport restore passed: "
+    f"item={saved_item}, index={saved_index}, offset_px={saved_offset}"
+)
+PY
 adb exec-out screencap -p > artifacts/tv-demo.png
 python3 - <<'PY'
 import struct
