@@ -239,11 +239,11 @@ fun EnginePanel(
 }
 
 internal fun ColorPaletteTokens.toComposeColorScheme(): ColorScheme = lightColorScheme(
-    primary = Color(primary), onPrimary = Color(onPrimary),
-    background = Color(background), onBackground = Color(text),
-    surface = Color(surface), onSurface = Color(text),
-    surfaceVariant = Color(elevatedSurface), onSurfaceVariant = Color(secondaryText),
-    outline = Color(outline), secondary = Color(focus),
+    primary = Color(primary.toInt()), onPrimary = Color(onPrimary.toInt()),
+    background = Color(background.toInt()), onBackground = Color(text.toInt()),
+    surface = Color(surface.toInt()), onSurface = Color(text),
+    surfaceVariant = Color(elevatedSurface.toInt()), onSurfaceVariant = Color(secondaryText.toInt()),
+    outline = Color(outline.toInt()), secondary = Color(focus.toInt()),
 )
 
 internal fun io.nuvia.design.core.TypographyTokens.toComposeTypography(): Typography = Typography(
