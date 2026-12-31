@@ -393,7 +393,9 @@ internal fun io.nuvia.design.core.TypographyTokens.toComposeTypography(
     val scale = customization.fontSizeSp / bodySizeSp
     val option = FontFamilyCatalog.find(customization.fontFamilyId)
         ?: error("Unknown engine font family: ${customization.fontFamilyId}")
-    val family = fontFamily ?: FontFamily(Typeface.create(option.platformFamilyName, Typeface.NORMAL))
+    // Keep this token-to-Compose adapter JVM-testable; platform Typeface resolution
+    // is supplied by EngineTheme/EngineText at the Android composition boundary.
+    val family = fontFamily ?: FontFamily.Default
     val weight = FontWeight(customization.fontWeight)
     val color = Color(customization.resolveTextColor(finalBackgroundArgb, appearance).toInt())
     return Typography(
