@@ -48,8 +48,10 @@ fun EngineTabPresentationSurface(
                 .offset(tokens.offsetXDp.dp, tokens.offsetYDp.dp)
                 .then(width).then(height)
                 .clip(RoundedCornerShape(tokens.cornerRadiusDp.dp))
-                .background(Color(tokens.backgroundArgb.toULong()).copy(alpha = tokens.backgroundOpacity))
-                .border(tokens.borderWidthDp.dp, Color(tokens.borderArgb.toULong()), RoundedCornerShape(tokens.cornerRadiusDp.dp)),
+                // ARGB tokens are 32-bit Android colors. Color(ULong) expects Compose's
+                // packed color-space representation and can crash with an invalid space index.
+                .background(Color(tokens.backgroundArgb.toInt()).copy(alpha = tokens.backgroundOpacity))
+                .border(tokens.borderWidthDp.dp, Color(tokens.borderArgb.toInt()), RoundedCornerShape(tokens.cornerRadiusDp.dp)),
             content = content,
         )
     }
@@ -85,8 +87,8 @@ fun EngineMenuPresentationSurface(
             }
             Box(
                 Modifier
-                    .background(Color(tokens.surfaceArgb.toULong()).copy(alpha = resolved.effectiveOpacity))
-                    .border(tokens.borderWidthDp.dp, Color(tokens.borderArgb.toULong()), RoundedCornerShape(tokens.cornerRadiusDp.dp)),
+                    .background(Color(tokens.surfaceArgb.toInt()).copy(alpha = resolved.effectiveOpacity))
+                    .border(tokens.borderWidthDp.dp, Color(tokens.borderArgb.toInt()), RoundedCornerShape(tokens.cornerRadiusDp.dp)),
                 content = content,
             )
         }
