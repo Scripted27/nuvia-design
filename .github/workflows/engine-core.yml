@@ -75,7 +75,7 @@ jobs:
           fi
           PACKAGE_MANAGER_READY=0
           for attempt in $(seq 1 60); do
-            if adb shell cmd package list packages >/dev/null 2>&1; then
+            if timeout 10s adb shell cmd package list packages >/dev/null 2>&1; then
               PACKAGE_MANAGER_READY=1
               break
             fi
@@ -110,24 +110,27 @@ jobs:
           sdkmanager --install "emulator" "system-images;android-36;android-tv;x86_64"
           echo "no" | avdmanager create avd --force --name nuvia-tv-ci --package "system-images;android-36;android-tv;x86_64" --device "tv_1080p"
           test -x "$ANDROID_HOME/emulator/emulator"
-          "$ANDROID_HOME/emulator/emulator" -avd nuvia-tv-ci -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 1536 > artifacts/tv-emulator.log 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd nuvia-tv-ci -port 5556 -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 1536 > artifacts/tv-emulator.log 2>&1 &
           TV_EMULATOR_PID=$!
           echo "$TV_EMULATOR_PID" > artifacts/tv-emulator.pid
+          export ANDROID_SERIAL=emulator-5556
           trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
           adb start-server
           BOOTED=0
-          for attempt in $(seq 1 900); do
-            if adb shell getprop sys.boot_completed 2>/dev/null | grep -q '^1'; then
+          for attempt in $(seq 1 180); do
+            if [ "$(adb get-state 2>/dev/null || true)" = "device" ] && timeout 10s adb shell getprop sys.boot_completed 2>/dev/null | grep -q '^1'; then
               BOOTED=1
               break
             fi
             if [ "$((attempt % 15))" -eq 0 ]; then
               adb start-server >/dev/null 2>&1 || true
               adb reconnect offline >/dev/null 2>&1 || true
+              adb devices -l >> artifacts/tv-adb-devices.txt 2>&1 || true
             fi
             sleep 1
           done
           if [ "$BOOTED" -ne 1 ]; then
+            adb devices -l > artifacts/tv-adb-devices.txt 2>&1 || true
             tail -n 300 artifacts/tv-emulator.log || true
             echo "Android TV emulator did not complete boot within 900 seconds." >&2
             exit 1

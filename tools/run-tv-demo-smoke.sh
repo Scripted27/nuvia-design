@@ -3,16 +3,25 @@ set -Eeuo pipefail
 PACKAGE="io.nuvia.design.demo.tv"
 APK="demo-tv/build/outputs/apk/debug/demo-tv-debug.apk"
 mkdir -p artifacts
-adb wait-for-device
+DEVICE_READY=0
+for attempt in $(seq 1 120); do
+  if [ "$(adb get-state 2>/dev/null || true)" = "device" ]; then DEVICE_READY=1; break; fi
+  sleep 1
+done
+if [ "$DEVICE_READY" -ne 1 ]; then
+  adb devices -l > artifacts/tv-adb-devices.txt 2>&1 || true
+  echo "Android TV ADB device did not become ready." >&2
+  exit 1
+fi
 test -s "$APK"
-adb shell pm list features | grep -Fq "android.software.leanback" || {
+timeout 20s adb shell pm list features | grep -Fq "android.software.leanback" || {
   echo "The connected emulator does not expose the Android TV Leanback feature." >&2
   exit 1
 }
-adb install -r "$APK"
+timeout 120s adb install -r "$APK"
 adb logcat -c
 adb shell am force-stop "$PACKAGE" || true
-adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -p "$PACKAGE" | tee artifacts/tv-startup.txt
+timeout 45s adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -p "$PACKAGE" | tee artifacts/tv-startup.txt
 grep -Fq "Status: ok" artifacts/tv-startup.txt || {
   adb shell dumpsys package "$PACKAGE" > artifacts/tv-package-dump.txt 2>&1 || true
   echo "Android TV LEANBACK_LAUNCHER intent did not start the demo activity." >&2
@@ -67,7 +76,7 @@ if (width, height) != (1920, 1080):
     raise SystemExit(f"TV screenshot must be 1920x1080, got {width}x{height}.")
 PY
 adb logcat -d --pid="$PID" > artifacts/tv-app-logcat.txt
-adb shell dumpsys -t 60 meminfo "$PACKAGE" > artifacts/tv-meminfo.txt
+timeout 75s adb shell dumpsys -t 60 meminfo "$PACKAGE" > artifacts/tv-meminfo.txt
 grep -q 'DUMP TIMEOUT' artifacts/tv-meminfo.txt && {
   echo "Android TV memory dump timed out." >&2
   exit 1
@@ -76,7 +85,7 @@ grep -Eq 'TOTAL[[:space:]]+[0-9]+' artifacts/tv-meminfo.txt || {
   echo "Android TV memory dump has no TOTAL PSS row." >&2
   exit 1
 }
-adb shell dumpsys gfxinfo "$PACKAGE" > artifacts/tv-gfxinfo.txt
+timeout 30s adb shell dumpsys gfxinfo "$PACKAGE" > artifacts/tv-gfxinfo.txt
 FRAME_COUNT="$(sed -n 's/^Total frames rendered:[[:space:]]*//p' artifacts/tv-gfxinfo.txt | head -n 1)"
 if ! [[ "$FRAME_COUNT" =~ ^[0-9]+$ ]] || [ "$FRAME_COUNT" -lt 5 ]; then
   echo "Android TV gfxinfo has fewer than five rendered frames (count: ${FRAME_COUNT:-missing})." >&2
