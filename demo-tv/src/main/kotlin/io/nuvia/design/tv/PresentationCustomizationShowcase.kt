@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -76,15 +77,15 @@ fun PresentationCustomizationShowcase() {
                 }
             }
             EngineTabPresentationSurface(
-                tokens = tab.copy(placement = TabBarPlacement.TOP),
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                tokens = tab,
+                modifier = Modifier.fillMaxWidth().height(64.dp).padding(top = 4.dp),
             ) {
                 Text("ONGLETS — ${placements[tabIndex]} / fond libre", color = Color.White,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp))
             }
             EngineMenuPresentationSurface(
                 tokens = menu,
-                modifier = Modifier.fillMaxWidth().padding(top = 52.dp),
+                modifier = Modifier.fillMaxWidth().height(144.dp).padding(top = 8.dp),
                 backdropPreview = null,
             ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
