@@ -1,5 +1,7 @@
 package io.nuvia.design.ui
 
+import android.graphics.Typeface
+
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -36,11 +38,13 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +52,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -55,12 +61,15 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.nuvia.design.core.ColorPaletteTokens
+import io.nuvia.design.core.FontFamilyCatalog
+import io.nuvia.design.core.TypographyCustomizationTokens
 import io.nuvia.design.core.DesignTokens
 import io.nuvia.design.core.VisualTokens
 import io.nuvia.design.core.TabFocusPolicy
@@ -73,12 +82,17 @@ import io.nuvia.design.core.applyToColor
 import io.nuvia.design.core.reduceTabNavigation
 
 /** Shared Compose theme adapter for Android mobile and Android TV. */
+private val LocalEngineTypographyCustomization = staticCompositionLocalOf { TypographyCustomizationTokens() }
+private val LocalEngineAppearance = staticCompositionLocalOf { ThemeAppearanceTokens() }
+
+/** Shared Compose theme adapter for Android mobile and Android TV. */
 @Composable
 fun EngineTheme(
     tokens: DesignTokens,
     visualTokens: VisualTokens = VisualTokens(),
     colorScheme: ColorScheme? = null,
     appearance: ThemeAppearanceTokens = ThemeAppearanceTokens(),
+    typographyCustomization: TypographyCustomizationTokens = TypographyCustomizationTokens(),
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -88,10 +102,58 @@ fun EngineTheme(
         ThemeMode.SYSTEM -> systemDark
     }
     val palette = visualTokens.colorsFor(tokens.themeMode, systemDark).withAppearance(appearance)
-    MaterialTheme(
-        colorScheme = colorScheme ?: palette.toComposeColorScheme(darkTheme),
-        typography = visualTokens.typography.toComposeTypography(),
-        content = content,
+    val resolvedScheme = colorScheme ?: palette.toComposeColorScheme(darkTheme)
+    val finalSurface = resolvedScheme.surface.compositeOver(resolvedScheme.background)
+    val finalSurfaceArgb = finalSurface.toArgb().toLong() and 0xFFFFFFFFL
+    CompositionLocalProvider(
+        LocalEngineTypographyCustomization provides typographyCustomization,
+        LocalEngineAppearance provides appearance,
+    ) {
+        MaterialTheme(
+            colorScheme = resolvedScheme,
+            typography = visualTokens.typography.toComposeTypography(
+                customization = typographyCustomization,
+                finalBackgroundArgb = finalSurfaceArgb,
+                appearance = appearance,
+            ),
+            content = content,
+        )
+    }
+}
+
+/**
+ * Text component that resolves the user's chosen colour against its actual
+ * opaque/composited background before drawing. Use this for text on custom
+ * surfaces; MaterialTheme typography applies the same rule to the theme surface.
+ */
+@Composable
+fun EngineText(
+    text: String,
+    modifier: Modifier = Modifier,
+    backgroundColor: Color = MaterialTheme.colorScheme.surface,
+    backgroundBehindColor: Color = MaterialTheme.colorScheme.background,
+    typographyCustomization: TypographyCustomizationTokens? = null,
+    appearance: ThemeAppearanceTokens? = null,
+    style: TextStyle = MaterialTheme.typography.bodyLarge,
+) {
+    val typography = typographyCustomization ?: LocalEngineTypographyCustomization.current
+    val effects = appearance ?: LocalEngineAppearance.current
+    val finalBackground = backgroundColor.compositeOver(backgroundBehindColor)
+    val backgroundArgb = finalBackground.toArgb().toLong() and 0xFFFFFFFFL
+    val foregroundArgb = typography.resolveTextColor(backgroundArgb, effects)
+    val option = FontFamilyCatalog.find(typography.fontFamilyId)
+        ?: error("Unknown engine font family: ${typography.fontFamilyId}")
+    val family = FontFamily(Typeface.create(option.platformFamilyName, Typeface.NORMAL))
+    Text(
+        text = text,
+        modifier = modifier,
+        style = style.copy(
+            color = Color(foregroundArgb.toInt()),
+            fontFamily = family,
+            fontWeight = FontWeight(typography.fontWeight),
+            fontSize = typography.fontSizeSp.sp,
+            lineHeight = (typography.fontSizeSp * typography.lineHeightMultiplier).sp,
+        ),
     )
 }
 
@@ -315,14 +377,47 @@ internal fun ColorPaletteTokens.toComposeColorScheme(darkTheme: Boolean): ColorS
     }
 }
 
-internal fun io.nuvia.design.core.TypographyTokens.toComposeTypography(): Typography = Typography(
-    bodyLarge = TextStyle(fontSize = bodySizeSp.sp, lineHeight = bodyLineHeightSp.sp),
-    bodyMedium = TextStyle(fontSize = bodySizeSp.sp, lineHeight = bodyLineHeightSp.sp),
-    bodySmall = TextStyle(fontSize = captionSizeSp.sp),
-    titleLarge = TextStyle(fontSize = titleSizeSp.sp, lineHeight = titleLineHeightSp.sp),
-    titleMedium = TextStyle(fontSize = subtitleSizeSp.sp),
-    headlineLarge = TextStyle(fontSize = displaySizeSp.sp),
-)
+internal fun io.nuvia.design.core.TypographyTokens.toComposeTypography(
+    customization: TypographyCustomizationTokens = TypographyCustomizationTokens(),
+    finalBackgroundArgb: Long = 0xFFFFFFFFL,
+    appearance: ThemeAppearanceTokens = ThemeAppearanceTokens(),
+): Typography {
+    val scale = customization.fontSizeSp / bodySizeSp
+    val option = FontFamilyCatalog.find(customization.fontFamilyId)
+        ?: error("Unknown engine font family: ${customization.fontFamilyId}")
+    val family = FontFamily(Typeface.create(option.platformFamilyName, Typeface.NORMAL))
+    val weight = FontWeight(customization.fontWeight)
+    val color = Color(customization.resolveTextColor(finalBackgroundArgb, appearance).toInt())
+    return Typography(
+        bodyLarge = TextStyle(
+            color = color, fontFamily = family, fontWeight = weight,
+            fontSize = bodySizeSp * scale.sp.value.let { it }.sp,
+            lineHeight = (bodySizeSp * customization.lineHeightMultiplier).sp,
+        ),
+        bodyMedium = TextStyle(
+            color = color, fontFamily = family, fontWeight = weight,
+            fontSize = (bodySizeSp * scale).sp,
+            lineHeight = (bodySizeSp * customization.lineHeightMultiplier).sp,
+        ),
+        bodySmall = TextStyle(
+            color = color, fontFamily = family, fontWeight = weight,
+            fontSize = (captionSizeSp * scale).sp,
+        ),
+        titleLarge = TextStyle(
+            color = color, fontFamily = family, fontWeight = weight,
+            fontSize = (titleSizeSp * scale).sp,
+            lineHeight = (titleSizeSp * customization.lineHeightMultiplier).sp,
+        ),
+        titleMedium = TextStyle(
+            color = color, fontFamily = family, fontWeight = weight,
+            fontSize = (subtitleSizeSp * scale).sp,
+        ),
+        headlineLarge = TextStyle(
+            color = color, fontFamily = family, fontWeight = weight,
+            fontSize = (displaySizeSp * scale).sp,
+        ),
+    )
+}
 
 
 /** Generic TV/mobile Hero banner with platform-owned image loading. */
