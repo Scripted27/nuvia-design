@@ -1,22 +1,24 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-PACKAGE="${PACKAGE:-io.nuvia.design.demo}"
-EVENTS="${BENCHMARK_EVENTS:-2400}"
-INTERVAL="${BENCHMARK_INTERVAL_SECONDS:-0.02}"
+PACKAGE="${PACKAGE:-io.nuvia.design.demo.tv}"
+EVENTS="${BENCHMARK_EVENTS:-480}"
+INTERVAL="${BENCHMARK_INTERVAL_SECONDS:-0.30}"
 mkdir -p artifacts
 adb shell pidof "$PACKAGE" >/dev/null
 # Warm-up is excluded from the measured framestats.
-for key in 22 20 21 19; do adb shell input keyevent "$key"; sleep 0.25; done
+for key in 22 21 22 21; do adb shell input keyevent "$key"; sleep 0.30; done
 sleep 5
 adb shell dumpsys gfxinfo "$PACKAGE" reset > artifacts/benchmark-gfxinfo-reset.txt
 : > artifacts/benchmark-input-events.txt
 # Keep input generation inside the emulator to avoid one ADB round-trip per key.
-# 2,400 events give headroom for the >=300 valid-frame requirement.
+# 480 left/right tab-focus events at a realistic 300 ms cadence exercise TV navigation.
 # gfxinfo framestats exposes only a rolling window (120 CSV rows on this API 35 image).
 # Capture overlapping snapshots while the sustained D-pad workload is still running,
 # then deduplicate by FrameTimelineVsyncId. This preserves >300 real frames without
 # weakening the minimum or changing the smoke-test guard.
-adb shell "i=0; while [ \"\$i\" -lt \"$EVENTS\" ]; do case \$((i % 4)) in 0) key=22;; 1) key=20;; 2) key=21;; 3) key=19;; esac; input keyevent \"\$key\"; echo event=\$i keycode=\$key; i=\$((i + 1)); sleep \"$INTERVAL\"; done" > artifacts/benchmark-input-events.txt &
+adb shell "i=0; while [ \"\$i\" -lt \"$EVENTS\" ]; do case \$((i % 2)) in 0) key=22;; 1) key=21;; esac; input keyevent \"\$key\"; echo event=\$i keycode=\$key; i=\$((i + 1)); sleep \"$INTERVAL\"; done" > artifacts/benchmark-input-events.txt &
+BENCHMARK_START_NS="$(python3 -c 'import time; print(time.monotonic_ns())')"
+export BENCHMARK_START_NS
 INPUT_PID=$!
 CAPTURE_INDEX=0
 LAST_CAPTURE_TOTAL=0
@@ -31,12 +33,14 @@ while kill -0 "$INPUT_PID" 2>/dev/null; do
   sleep 1
 done
 wait "$INPUT_PID"
+BENCHMARK_END_NS="$(python3 -c 'import time; print(time.monotonic_ns())')"
+export BENCHMARK_END_NS
 sleep 2
 printf -v SNAPSHOT 'artifacts/benchmark-framestats-batch-%03d.txt' "$CAPTURE_INDEX"
 adb shell dumpsys gfxinfo "$PACKAGE" framestats > "$SNAPSHOT"
 adb shell dumpsys gfxinfo "$PACKAGE" > artifacts/benchmark-gfxinfo-summary-raw.txt
 python3 - <<'PY'
-import csv, glob, io
+import csv, glob, io, os
 from pathlib import Path
 snapshots = sorted(glob.glob("artifacts/benchmark-framestats-batch-*.txt"))
 if not snapshots:
@@ -96,13 +100,27 @@ def required_ms(pattern, label):
 frame_p50 = required_ms(r"^50th percentile:\s*([0-9.]+)ms", "p50")
 frame_p90 = required_ms(r"^90th percentile:\s*([0-9.]+)ms", "p90")
 frame_p95 = required_ms(r"^95th percentile:\s*([0-9.]+)ms", "p95")
+
+high_input_latency = required_int(r"^Number High input latency:\s*(\d+)", "high input latency count")
+slow_draw_commands = required_int(r"^Number Slow issue draw commands:\s*(\d+)", "slow issue draw commands count")
+deadline_missed = required_int(r"^Number Frame deadline missed:\s*(\d+)", "frame deadline missed count")
+gpu_p50 = required_ms(r"^50th gpu percentile:\s*([0-9.]+)ms", "GPU p50")
+gpu_p90 = required_ms(r"^90th gpu percentile:\s*([0-9.]+)ms", "GPU p90")
+gpu_p95 = required_ms(r"^95th gpu percentile:\s*([0-9.]+)ms", "GPU p95")
+gpu_histogram = re.search(r"^GPU HISTOGRAM:.*?4950ms=(\d+)", summary, re.MULTILINE)
+gpu_overflow = int(gpu_histogram.group(1)) if gpu_histogram else 0
+event_count = sum(1 for line in Path("artifacts/benchmark-input-events.txt").read_text().splitlines() if line.startswith("event="))
+duration_seconds = (int(os.environ["BENCHMARK_END_NS"]) - int(os.environ["BENCHMARK_START_NS"])) / 1e9
 if summary_frames < 300:
     raise SystemExit(f"gfxinfo summary reports only {summary_frames} frames; need >=300.")
 if summary_janky > summary_frames:
     raise SystemExit("gfxinfo janky-frame count exceeds total frames.")
 out = ("benchmark=continuous sustained D-pad focus navigation\n"
-       "renderer_scope=GitHub Actions API 35 AOSP emulator; SwiftShader software renderer only\n"
-       "warmup=excluded (5 seconds plus four directional focus events)\n"
+       "renderer_scope=GitHub Actions Android TV API 36 emulator; SwiftShader software renderer only\n"
+       "warmup=excluded (5 seconds plus four left/right focus events)\n"
+       f"input_events={event_count}\\n"
+       f"input_cadence_ms={float(os.environ.get('BENCHMARK_INTERVAL_SECONDS', '0.30')) * 1000:.0f}\\n"
+       f"input_duration_seconds={duration_seconds:.1f}\\n"
        f"framestats_snapshots={len(snapshots)}\n"
        f"valid_completed_frames={len(durations)}\n"
        f"gfxinfo_total_frames={summary_frames}\n"
@@ -111,6 +129,13 @@ out = ("benchmark=continuous sustained D-pad focus navigation\n"
        f"gfxinfo_frame_time_p50_ms={frame_p50:.3f}\n"
        f"gfxinfo_frame_time_p90_ms={frame_p90:.3f}\n"
        f"gfxinfo_frame_time_p95_ms={frame_p95:.3f}\n"
+       f"gfxinfo_high_input_latency_frames={high_input_latency}\\n"
+       f"gfxinfo_slow_issue_draw_commands={slow_draw_commands}\\n"
+       f"gfxinfo_frame_deadline_missed={deadline_missed}\\n"
+       f"gfxinfo_gpu_p50_ms={gpu_p50:.3f}\\n"
+       f"gfxinfo_gpu_p90_ms={gpu_p90:.3f}\\n"
+       f"gfxinfo_gpu_p95_ms={gpu_p95:.3f}\\n"
+       f"gfxinfo_gpu_4950ms_overflow_bucket_frames={gpu_overflow}\\n"
        f"completion_latency_p50_ms={pct(durations, .50):.3f}\n"
        f"completion_latency_p90_ms={pct(durations, .90):.3f}\n"
        f"completion_latency_p95_ms={pct(durations, .95):.3f}\n"

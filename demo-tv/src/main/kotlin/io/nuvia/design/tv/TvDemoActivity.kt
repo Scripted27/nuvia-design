@@ -90,7 +90,7 @@ private fun TvDemoScreen() {
     val selected = tabs.firstOrNull { it.id == navigation.selectedTabId } ?: tabs.first()
     val tokens: DesignTokens = remember {
         DesignTokens(
-            icons = IconTokens(sizeDp = 40f, shape = IconShape.ROUNDED),
+            icons = IconTokens(),
             menus = MenuTokens(widthDp = 544f, heightDp = 720f, cornerRadiusDp = 24f),
             themeMode = ThemeMode.DARK,
         )

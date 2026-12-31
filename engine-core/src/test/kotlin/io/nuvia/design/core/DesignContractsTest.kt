@@ -8,6 +8,16 @@ import kotlin.test.assertTrue
 
 class DesignContractsTest {
     @Test
+    fun defaultTokensMatchPortableDesignBaseline() {
+        val tokens = DesignTokens()
+        assertEquals(32f, tokens.icons.sizeDp)
+        assertEquals(IconShape.CIRCLE, tokens.icons.shape)
+        assertEquals(544f, tokens.menus.widthDp)
+        assertEquals(720f, tokens.menus.heightDp)
+        assertEquals(24f, tokens.menus.cornerRadiusDp)
+    }
+
+    @Test
     fun tokensRejectInvalidDimensions() {
         assertFailsWith<IllegalArgumentException> { IconTokens(sizeDp = 0f) }
         assertFailsWith<IllegalArgumentException> { MenuTokens(cornerRadiusDp = 400f) }

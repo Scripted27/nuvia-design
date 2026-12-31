@@ -6,8 +6,8 @@ export ANDROID_SERIAL
 PACKAGE="io.nuvia.design.demo.tv"
 ACTIVITY="$PACKAGE/io.nuvia.design.tv.TvDemoActivity"
 APK="${TV_DEMO_APK:-demo-tv/build/outputs/apk/debug/demo-tv-debug.apk}"
-EVENTS="${TV_BENCHMARK_EVENTS:-1200}"
-INTERVAL="${TV_BENCHMARK_INTERVAL:-0.02}"
+EVENTS="${TV_BENCHMARK_EVENTS:-480}"
+INTERVAL="${TV_BENCHMARK_INTERVAL:-0.30}"
 OUT="artifacts/tv-device"
 mkdir -p "$OUT"
 
@@ -81,8 +81,10 @@ sleep 1
 adb shell dumpsys gfxinfo "$PACKAGE" reset
 : > "$OUT/input-events.txt"
 
-REMOTE_LOOP="i=0; while [ \"\$i\" -lt \"$EVENTS\" ]; do case \$((i % 6)) in 0|1|2) key=22;; 3|4|5) key=21;; esac; input keyevent \"\$key\"; echo event=\$i keycode=\$key; i=\$((i + 1)); sleep \"$INTERVAL\"; done"
+REMOTE_LOOP="i=0; while [ \"\$i\" -lt \"$EVENTS\" ]; do case \$((i % 2)) in 0) key=22;; 1) key=21;; esac; input keyevent \"\$key\"; echo event=\$i keycode=\$key; i=\$((i + 1)); sleep \"$INTERVAL\"; done"
 adb shell "$REMOTE_LOOP" > "$OUT/input-events.txt" &
+BENCHMARK_START_NS="$(python3 -c 'import time; print(time.monotonic_ns())')"
+export BENCHMARK_START_NS
 INPUT_PID=$!
 CAPTURE_INDEX=0
 LAST_CAPTURE_TOTAL=0
@@ -97,6 +99,8 @@ while kill -0 "$INPUT_PID" 2>/dev/null; do
   sleep 1
 done
 wait "$INPUT_PID"
+BENCHMARK_END_NS="$(python3 -c 'import time; print(time.monotonic_ns())')"
+export BENCHMARK_END_NS
 sleep 2
 printf -v SNAPSHOT '%s/framestats-batch-%03d.txt' "$OUT" "$CAPTURE_INDEX"
 adb shell dumpsys gfxinfo "$PACKAGE" framestats > "$SNAPSHOT"
@@ -106,7 +110,7 @@ adb logcat -d --pid="$PID" > "$OUT/app-logcat.txt"
 adb exec-out screencap -p > "$OUT/tv-demo.png"
 
 python3 - <<'PY'
-import csv, glob, io, re, struct
+import csv, glob, io, re, struct, os
 from pathlib import Path
 out = Path("artifacts/tv-device")
 snapshots = sorted(glob.glob(str(out / "framestats-batch-*.txt")))
@@ -157,6 +161,17 @@ janky = integer(r"^Janky frames:\s*(\d+)", "janky frame count")
 p50 = milliseconds(r"^50th percentile:\s*([0-9.]+)ms", "p50")
 p90 = milliseconds(r"^90th percentile:\s*([0-9.]+)ms", "p90")
 p95 = milliseconds(r"^95th percentile:\s*([0-9.]+)ms", "p95")
+
+high_input_latency = integer(r"^Number High input latency:\s*(\d+)", "high input latency count")
+slow_draw_commands = integer(r"^Number Slow issue draw commands:\s*(\d+)", "slow issue draw commands count")
+deadline_missed = integer(r"^Number Frame deadline missed:\s*(\d+)", "frame deadline missed count")
+gpu_p50 = milliseconds(r"^50th gpu percentile:\s*([0-9.]+)ms", "GPU p50")
+gpu_p90 = milliseconds(r"^90th gpu percentile:\s*([0-9.]+)ms", "GPU p90")
+gpu_p95 = milliseconds(r"^95th gpu percentile:\s*([0-9.]+)ms", "GPU p95")
+gpu_histogram = re.search(r"^GPU HISTOGRAM:.*?4950ms=(\d+)", summary, re.MULTILINE)
+gpu_overflow = int(gpu_histogram.group(1)) if gpu_histogram else 0
+event_count = sum(1 for line in (out / "input-events.txt").read_text().splitlines() if line.startswith("event="))
+duration_seconds = (int(os.environ["BENCHMARK_END_NS"]) - int(os.environ["BENCHMARK_START_NS"])) / 1e9
 if total < 300 or janky > total:
     raise SystemExit(f"Invalid gfxinfo summary: total={total}, janky={janky}.")
 latencies = sorted((int(row["FrameCompleted"]) - int(row["IntendedVsync"])) / 1e6 for row in rows)
@@ -175,7 +190,10 @@ width, height = struct.unpack(">II", png[16:24])
 )
 report = (
     "renderer_scope=physical Android TV device; not an emulator; renderer properties recorded in device-info.txt\n"
-    "warmup=excluded (5 seconds plus four directional focus events)\n"
+    "warmup=excluded (5 seconds plus four left/right focus events)\n"
+    f"input_events={event_count}\\n"
+    f"input_cadence_ms={float(os.environ.get('TV_BENCHMARK_INTERVAL', '0.30')) * 1000:.0f}\\n"
+    f"input_duration_seconds={duration_seconds:.1f}\\n"
     f"framestats_snapshots={len(snapshots)}\n"
     f"valid_completed_frames={len(rows)}\n"
     f"gfxinfo_total_frames={total}\n"
@@ -184,6 +202,13 @@ report = (
     f"gfxinfo_frame_time_p50_ms={p50:.3f}\n"
     f"gfxinfo_frame_time_p90_ms={p90:.3f}\n"
     f"gfxinfo_frame_time_p95_ms={p95:.3f}\n"
+    f"gfxinfo_high_input_latency_frames={high_input_latency}\\n"
+    f"gfxinfo_slow_issue_draw_commands={slow_draw_commands}\\n"
+    f"gfxinfo_frame_deadline_missed={deadline_missed}\\n"
+    f"gfxinfo_gpu_p50_ms={gpu_p50:.3f}\\n"
+    f"gfxinfo_gpu_p90_ms={gpu_p90:.3f}\\n"
+    f"gfxinfo_gpu_p95_ms={gpu_p95:.3f}\\n"
+    f"gfxinfo_gpu_4950ms_overflow_bucket_frames={gpu_overflow}\\n"
     f"completion_latency_p50_ms={pct(latencies,.50):.3f}\n"
     f"completion_latency_p90_ms={pct(latencies,.90):.3f}\n"
     f"completion_latency_p95_ms={pct(latencies,.95):.3f}\n"
