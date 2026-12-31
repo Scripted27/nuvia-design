@@ -175,6 +175,7 @@ enum class HeroSourceCloseReason {
     EXTERNAL_OPT_IN_REQUIRED,
     OFFLINE_NETWORK_BLOCKED,
     ITEM_LIMIT_REACHED,
+    STRATEGY_SATISFIED,
     CANCELLED,
     SOURCE_FAILED,
 }
@@ -204,6 +205,32 @@ data class HeroContentPolicy(
     companion object { const val MAX_ITEMS = 8 }
 }
 
+/**
+ * Controls how ordered Hero sources contribute content.
+ * AGGREGATE preserves all unique items; FIRST_ACCEPTED stops after the first
+ * source that contributes at least one globally unique item.
+ */
+enum class HeroSourceStrategy {
+    AGGREGATE,
+    FIRST_ACCEPTED,
+}
+
+/**
+ * Editorial selection, displayed artwork and focused action are intentionally
+ * independent so artwork rotation never steals focus or changes the selection.
+ */
+data class HeroInteractionState(
+    val selectedItemId: String? = null,
+    val displayedArtworkId: String? = null,
+    val focusedActionId: String? = null,
+) {
+    init {
+        require(selectedItemId == null || selectedItemId.isNotBlank())
+        require(displayedArtworkId == null || displayedArtworkId.isNotBlank())
+        require(focusedActionId == null || focusedActionId.isNotBlank())
+    }
+}
+
 data class HeroSourceRequest(
     val maxItems: Int,
     val policy: HeroContentPolicy,
@@ -224,7 +251,10 @@ interface HeroSource {
 }
 
 /** Ordered, client-configured source cascade. Policy checks happen before load() is invoked. */
-class HeroSourcePipeline(private val sources: List<HeroSource>) {
+class HeroSourcePipeline(
+    private val sources: List<HeroSource>,
+    private val strategy: HeroSourceStrategy = HeroSourceStrategy.AGGREGATE,
+) {
     init {
         require(sources.all { it.id.isNotBlank() })
         require(sources.map { it.id }.distinct().size == sources.size)
@@ -240,6 +270,10 @@ class HeroSourcePipeline(private val sources: List<HeroSource>) {
         val metrics = mutableListOf<HeroSourceMetrics>()
 
         for (source in sources) {
+            if (strategy == HeroSourceStrategy.FIRST_ACCEPTED && accepted.isNotEmpty()) {
+                metrics += HeroSourceMetrics(source.id, false, 0, 0, HeroSourceCloseReason.STRATEGY_SATISFIED)
+                continue
+            }
             if (accepted.size >= maxItems) {
                 metrics += HeroSourceMetrics(source.id, false, 0, 0, HeroSourceCloseReason.ITEM_LIMIT_REACHED)
                 continue
@@ -263,7 +297,10 @@ class HeroSourcePipeline(private val sources: List<HeroSource>) {
                 cancellation.throwIfCancelled()
                 val remaining = maxItems - accepted.size
                 val loaded = source.load(HeroSourceRequest(remaining, policy), cancellation)
-                val unique = loaded.distinctBy { it.id }.take(remaining)
+                val acceptedIds = accepted.mapTo(mutableSetOf()) { it.id }
+                val unique = loaded.distinctBy { it.id }
+                    .filter { acceptedIds.add(it.id) }
+                    .take(remaining)
                 accepted += unique
                 metrics += HeroSourceMetrics(
                     sourceId = source.id,

@@ -143,4 +143,73 @@ class HeroContractsTest {
         override val requiresNetwork = requiresNetwork
         override fun load(request: HeroSourceRequest, cancellation: HeroSourceCancellation) = loader().take(request.maxItems)
     }
+    @Test fun aggregateCascadeDeduplicatesItemsAcrossSourcesAndPreservesOrder() {
+        val first = source("first") { listOf(item("a"), item("b")) }
+        val second = source("second") { listOf(item("a"), item("c")) }
+
+        val result = HeroSourcePipeline(
+            listOf(first, second),
+            strategy = HeroSourceStrategy.AGGREGATE,
+        ).load(HeroContentPolicy())
+
+        val ready = assertIs<HeroContentState.Ready>(result.state)
+        assertEquals(listOf("a", "b", "c"), ready.items.map { it.id })
+        assertEquals(1, result.metrics.sources[1].acceptedCount)
+        assertEquals(2, result.metrics.sources[1].returnedCount)
+    }
+
+    @Test fun firstAcceptedStrategyFallsThroughEmptySourcesThenStops() {
+        var thirdCalls = 0
+        val empty = source("empty") { emptyList() }
+        val accepted = source("accepted") { listOf(item("chosen")) }
+        val later = source("later") { thirdCalls++; listOf(item("ignored")) }
+
+        val result = HeroSourcePipeline(
+            listOf(empty, accepted, later),
+            strategy = HeroSourceStrategy.FIRST_ACCEPTED,
+        ).load(HeroContentPolicy())
+
+        val ready = assertIs<HeroContentState.Ready>(result.state)
+        assertEquals(listOf("chosen"), ready.items.map { it.id })
+        assertEquals(0, thirdCalls)
+        assertEquals(HeroSourceCloseReason.STRATEGY_SATISFIED, result.metrics.sources.last().closeReason)
+        assertFalse(result.metrics.sources.last().invoked)
+    }
+
+    @Test fun aggregateStrategyRemainsTheDefault() {
+        val first = source("first") { listOf(item("a")) }
+        val second = source("second") { listOf(item("b")) }
+        val result = HeroSourcePipeline(listOf(first, second)).load(HeroContentPolicy())
+
+        assertEquals(listOf("a", "b"), assertIs<HeroContentState.Ready>(result.state).items.map { it.id })
+        assertEquals(2, result.metrics.invokedSources)
+    }
+
+    @Test fun heroInteractionKeepsEditorialArtworkAndActionFocusIndependent() {
+        val state = HeroInteractionState(
+            selectedItemId = "editorial-item",
+            displayedArtworkId = "rotated-artwork",
+            focusedActionId = "play-action",
+        )
+
+        assertEquals("editorial-item", state.selectedItemId)
+        assertEquals("rotated-artwork", state.displayedArtworkId)
+        assertEquals("play-action", state.focusedActionId)
+        val rotated = state.copy(displayedArtworkId = "next-artwork")
+        assertEquals("editorial-item", rotated.selectedItemId)
+        assertEquals("next-artwork", rotated.displayedArtworkId)
+        assertEquals("play-action", rotated.focusedActionId)
+    }
+
+    @Test fun heroInteractionRejectsBlankIdentityValues() {
+        try {
+            HeroInteractionState(selectedItemId = " ")
+            error("Expected blank selected item identity to be rejected")
+        } catch (_: IllegalArgumentException) { }
+        try {
+            HeroInteractionState(focusedActionId = "")
+            error("Expected blank focused action identity to be rejected")
+        } catch (_: IllegalArgumentException) { }
+    }
+
 }
