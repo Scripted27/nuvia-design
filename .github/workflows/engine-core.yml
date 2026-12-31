@@ -132,12 +132,12 @@ jobs:
           if [ "$BOOTED" -ne 1 ]; then
             adb devices -l > artifacts/tv-adb-devices.txt 2>&1 || true
             tail -n 300 artifacts/tv-emulator.log || true
-            echo "Android TV emulator did not complete boot within 900 seconds." >&2
+            echo "Android TV emulator did not complete boot within 180 seconds." >&2
             exit 1
           fi
           PACKAGE_MANAGER_READY=0
           for attempt in $(seq 1 60); do
-            if adb shell cmd package list packages >/dev/null 2>&1; then
+            if timeout 10s adb shell cmd package list packages >/dev/null 2>&1; then
               PACKAGE_MANAGER_READY=1
               break
             fi
