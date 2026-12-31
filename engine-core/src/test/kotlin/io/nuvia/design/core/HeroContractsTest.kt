@@ -2,6 +2,7 @@ package io.nuvia.design.core
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -210,6 +211,68 @@ class HeroContractsTest {
             HeroInteractionState(focusedActionId = "")
             error("Expected blank focused action identity to be rejected")
         } catch (_: IllegalArgumentException) { }
+    }
+
+ 
+    @Test fun aggregatePipelinePublishesProgressiveSnapshotsBeforeFinalReady() {
+        val first = source("first") { listOf(item("a")) }
+        val second = source("second") { listOf(item("b")) }
+        val updates = mutableListOf<HeroContentState.PartiallyReady>()
+
+        val result = HeroSourcePipeline(listOf(first, second)).load(
+            HeroContentPolicy(),
+            onProgress = { updates += it },
+        )
+
+        assertEquals(1, updates.size)
+        assertEquals(listOf("a"), updates.single().items.map { it.id })
+        assertEquals(1, updates.single().remainingSourceCount)
+        assertIs<HeroContentState.Ready>(result.state)
+        assertEquals(listOf("a", "b"), (result.state as HeroContentState.Ready).items.map { it.id })
+    }
+
+    @Test fun progressiveSnapshotsAreStableAndSkipEmptyOrDuplicateOnlySources() {
+        val first = source("first") { listOf(item("a")) }
+        val duplicate = source("duplicate") { listOf(item("a")) }
+        val last = source("last") { listOf(item("b")) }
+        val updates = mutableListOf<HeroContentState.PartiallyReady>()
+
+        HeroSourcePipeline(listOf(first, duplicate, last)).load(
+            HeroContentPolicy(),
+            onProgress = { updates += it },
+        )
+
+        assertEquals(1, updates.size)
+        assertEquals(listOf("a"), updates.single().items.map { it.id })
+        assertEquals(2, updates.single().remainingSourceCount)
+    }
+
+    @Test fun firstAcceptedStrategyDoesNotPublishAnAggregatePartialState() {
+        val first = source("first") { listOf(item("a")) }
+        val later = source("later") { listOf(item("b")) }
+        val updates = mutableListOf<HeroContentState.PartiallyReady>()
+
+        HeroSourcePipeline(
+            listOf(first, later),
+            strategy = HeroSourceStrategy.FIRST_ACCEPTED,
+        ).load(HeroContentPolicy(), onProgress = { updates += it })
+
+        assertTrue(updates.isEmpty())
+    }
+
+    @Test fun partiallyReadyStateRejectsEmptyOversizedAndInvalidSnapshots() {
+        assertFailsWith<IllegalArgumentException> {
+            HeroContentState.PartiallyReady(emptyList(), remainingSourceCount = 1)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            HeroContentState.PartiallyReady((1..9).map { item("$it") }, remainingSourceCount = 1)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            HeroContentState.PartiallyReady(listOf(item("a")), selectedIndex = 1, remainingSourceCount = 1)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            HeroContentState.PartiallyReady(listOf(item("a")), remainingSourceCount = 0)
+        }
     }
 
 }

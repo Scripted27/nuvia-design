@@ -57,6 +57,19 @@ sealed interface HeroContentState {
             require(items.map { it.id }.distinct().size == items.size)
         }
     }
+    /** Snapshot published while an aggregate source cascade still has sources to inspect. */
+    data class PartiallyReady(
+        val items: List<HeroItem>,
+        val selectedIndex: Int = 0,
+        val remainingSourceCount: Int,
+    ) : HeroContentState {
+        init {
+            require(items.size in 1..HeroContentPolicy.MAX_ITEMS)
+            require(selectedIndex in items.indices)
+            require(items.map { it.id }.distinct().size == items.size)
+            require(remainingSourceCount > 0)
+        }
+    }
     data object Empty : HeroContentState
     data object Offline : HeroContentState
     data class Failed(val sourceId: String, val reason: String) : HeroContentState
@@ -264,12 +277,13 @@ class HeroSourcePipeline(
         policy: HeroContentPolicy,
         cancellation: HeroSourceCancellation = HeroSourceCancellation(),
         maxItems: Int = HeroContentPolicy.MAX_ITEMS,
+        onProgress: (HeroContentState.PartiallyReady) -> Unit = {},
     ): HeroPipelineResult {
         require(maxItems in 1..HeroContentPolicy.MAX_ITEMS)
         val accepted = mutableListOf<HeroItem>()
         val metrics = mutableListOf<HeroSourceMetrics>()
 
-        for (source in sources) {
+        for ((sourceIndex, source) in sources.withIndex()) {
             if (strategy == HeroSourceStrategy.FIRST_ACCEPTED && accepted.isNotEmpty()) {
                 metrics += HeroSourceMetrics(source.id, false, 0, 0, HeroSourceCloseReason.STRATEGY_SATISFIED)
                 continue
@@ -302,6 +316,19 @@ class HeroSourcePipeline(
                     .filter { acceptedIds.add(it.id) }
                     .take(remaining)
                 accepted += unique
+                if (
+                    unique.isNotEmpty() &&
+                    strategy == HeroSourceStrategy.AGGREGATE &&
+                    sourceIndex < sources.lastIndex
+                ) {
+                    onProgress(
+                        HeroContentState.PartiallyReady(
+                            items = accepted.toList(),
+                            selectedIndex = 0,
+                            remainingSourceCount = sources.size - sourceIndex - 1,
+                        )
+                    )
+                }
                 metrics += HeroSourceMetrics(
                     sourceId = source.id,
                     invoked = true,
