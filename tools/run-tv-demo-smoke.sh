@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 PACKAGE="io.nuvia.design.demo.tv"
-ACTIVITY="${PACKAGE}/io.nuvia.design.tv.TvDemoActivity"
 APK="demo-tv/build/outputs/apk/debug/demo-tv-debug.apk"
 mkdir -p artifacts
 adb wait-for-device
@@ -11,13 +10,18 @@ adb shell pm list features | grep -Fq "android.software.leanback" || {
   exit 1
 }
 adb install -r "$APK"
-adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER   | grep -Fq "$PACKAGE" || {
-  echo "The TV demo is not discoverable through LEANBACK_LAUNCHER." >&2
-  exit 1
-}
 adb logcat -c
 adb shell am force-stop "$PACKAGE" || true
-adb shell am start -n "$ACTIVITY" | tee artifacts/tv-startup.txt
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -p "$PACKAGE" | tee artifacts/tv-startup.txt
+grep -Fq "Status: ok" artifacts/tv-startup.txt || {
+  adb shell dumpsys package "$PACKAGE" > artifacts/tv-package-dump.txt 2>&1 || true
+  echo "Android TV LEANBACK_LAUNCHER intent did not start the demo activity." >&2
+  exit 1
+}
+grep -Fq "$PACKAGE" artifacts/tv-startup.txt || {
+  echo "Leanback launch output does not identify the demo package." >&2
+  exit 1
+}
 PID=""
 FOREGROUND=""
 WINDOW_FOCUSED=""
