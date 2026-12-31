@@ -191,8 +191,11 @@ jobs:
             exit 1
           fi
           DISPLAY_CONFIGURED=0
+          DISPLAY_SIZE_OUTPUT=""
+          DISPLAY_DENSITY_OUTPUT=""
           for attempt in $(seq 1 8); do
-            if timeout 20s adb -s "$ANDROID_SERIAL" shell wm size 1920x1080 && timeout 20s adb -s "$ANDROID_SERIAL" shell wm density 320; then
+            if DISPLAY_SIZE_OUTPUT="$(timeout 20s adb -s "$ANDROID_SERIAL" shell wm size 2>&1)" &&
+                DISPLAY_DENSITY_OUTPUT="$(timeout 20s adb -s "$ANDROID_SERIAL" shell wm density 2>&1)"; then
               DISPLAY_CONFIGURED=1
               break
             fi
@@ -205,10 +208,13 @@ jobs:
             adb -s "$ANDROID_SERIAL" logcat -d -t 12000 > artifacts/tv-display-setup-logcat.txt 2>&1 || true
             tail -n 200 artifacts/tv-emulator.log || true
             echo "Android TV emulator ADB did not remain stable while configuring the display." >&2
+            printf 'last_wm_size_output=%s\\nlast_wm_density_output=%s\\n' "$DISPLAY_SIZE_OUTPUT" "$DISPLAY_DENSITY_OUTPUT" >&2
             exit 1
           fi
-          adb -s "$ANDROID_SERIAL" shell wm size > artifacts/tv-display-size.txt
-          adb -s "$ANDROID_SERIAL" shell wm density > artifacts/tv-display-density.txt
+          # Persist the successful responses from the retry loop itself. A second
+          # pair of ADB calls here could fail after configuration already succeeded.
+          printf '%s\\n' "$DISPLAY_SIZE_OUTPUT" > artifacts/tv-display-size.txt
+          printf '%s\\n' "$DISPLAY_DENSITY_OUTPUT" > artifacts/tv-display-density.txt
           bash tools/run-tv-demo-smoke.sh
           bash tools/run-render-benchmark.sh
       - name: Upload demo evidence
