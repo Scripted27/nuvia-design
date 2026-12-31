@@ -117,16 +117,7 @@ jobs:
           adb start-server
           BOOTED=0
           for attempt in $(seq 1 900); do
-            if adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\015' | grep -q '^1        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: compose-demo-evidence
-          path: |
-            artifacts/
-            demo-android/build/outputs/apk/debug/demo-android-debug.apk
-            demo-tv/build/outputs/apk/debug/demo-tv-debug.apk
-          if-no-files-found: warn
-; then
+            if adb shell getprop sys.boot_completed 2>/dev/null | grep -q '^1'; then
               BOOTED=1
               break
             fi
@@ -167,4 +158,5 @@ jobs:
           path: |
             artifacts/
             demo-android/build/outputs/apk/debug/demo-android-debug.apk
+            demo-tv/build/outputs/apk/debug/demo-tv-debug.apk
           if-no-files-found: warn
