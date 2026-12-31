@@ -21,7 +21,7 @@ jobs:
         uses: actions/checkout@v4
       - name: Audit pinned Nuvia client boundary (read-only)
         env:
-          CLIENT_SHA: 8edeb0f5cb2564f9771dc9bc03f003e2f2c7c71a
+          CLIENT_SHA: 0ff85d450ab7daa24e02ad5e55d9be95009f9e9f
         run: |
           set -Eeuo pipefail
           CLIENT_DIR="$RUNNER_TEMP/nuvia-client-audit"
