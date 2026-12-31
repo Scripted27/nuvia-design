@@ -101,7 +101,7 @@ def scan(root, files, expected_sha):
                             if dest != rel:
                                 candidate_edges.append({"from": rel, "to": dest, "symbol": name, "kind": "same_package_symbol_candidate"})
 
-    resource_refs, resource_defs, manifest_components, manifest_permissions, manifest_features, xml_custom_types = [], [], [], [], [], []
+    resource_refs, resource_defs, manifest_components, manifest_permissions, manifest_features, manifest_libraries, manifest_metadata, manifest_query_packages, manifest_query_actions, xml_custom_types = [], [], [], [], [], [], [], [], [], []
     for path in files:
         parts = path.relative_to(root).parts
         if "res" in parts:
@@ -112,12 +112,14 @@ def scan(root, files, expected_sha):
                 if resource_type in {"drawable", "layout", "font", "anim", "animator", "menu", "xml", "mipmap", "raw", "color", "interpolator", "navigation", "transition"}:
                     resource_defs.append({"file": path.relative_to(root).as_posix(), "type": resource_type, "name": resource_name})
     for rel, text in xml.items():
-        for line_no, line in enumerate(text.splitlines(), 1):
+        # XML comments are documentation, not resource references or custom view declarations.
+        xml_content = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+        for line_no, line in enumerate(xml_content.splitlines(), 1):
             if VISUAL_RE.search(line):
                 nums = NUMBER_RE.findall(line)
                 if nums:
                     visual.append({"file": rel, "line": line_no, "numbers": nums[:12], "text": line.strip()[:240]})
-        for m in RESOURCE_RE.finditer(text):
+        for m in RESOURCE_RE.finditer(xml_content):
             namespace = m.group("namespace")
             if namespace in ("android", "tools"):
                 continue
@@ -125,13 +127,13 @@ def scan(root, files, expected_sha):
             resource_refs.append(resource)
             if m.group("create"):
                 resource_defs.append(resource)
-        for m in RESOURCE_DEF_RE.finditer(text):
+        for m in RESOURCE_DEF_RE.finditer(xml_content):
             resource_defs.append({"file": rel, "type": m.group(1), "name": m.group(2)})
         if Path(rel).name == "AndroidManifest.xml":
             try:
                 manifest = ET.fromstring(text)
                 android_name = "{http://schemas.android.com/apk/res/android}name"
-                for tag in ("activity", "activity-alias", "service", "receiver", "provider"):
+                for tag in ("application", "activity", "activity-alias", "service", "receiver", "provider"):
                     for element in manifest.iter(tag):
                         name = element.attrib.get(android_name)
                         if name:
@@ -145,9 +147,30 @@ def scan(root, files, expected_sha):
                     name = element.attrib.get(android_name)
                     if name:
                         manifest_features.append({"file": rel, "feature": name})
+                android_required = "{http://schemas.android.com/apk/res/android}required"
+                android_resource = "{http://schemas.android.com/apk/res/android}resource"
+                android_value = "{http://schemas.android.com/apk/res/android}value"
+                for element in manifest.iter("uses-library"):
+                    name = element.attrib.get(android_name)
+                    if name:
+                        manifest_libraries.append({"file": rel, "library": name, "required": element.attrib.get(android_required, "true")})
+                for element in manifest.iter("meta-data"):
+                    name = element.attrib.get(android_name)
+                    if name:
+                        manifest_metadata.append({"file": rel, "name": name, "resource": element.attrib.get(android_resource), "value": element.attrib.get(android_value)})
+                for element in manifest.iter("queries"):
+                    for package_element in element.findall("package"):
+                        name = package_element.attrib.get(android_name)
+                        if name:
+                            manifest_query_packages.append({"file": rel, "package": name})
+                    for intent_element in element.findall("intent"):
+                        for action_element in intent_element.findall("action"):
+                            name = action_element.attrib.get(android_name)
+                            if name:
+                                manifest_query_actions.append({"file": rel, "action": name})
             except ET.ParseError:
                 manifest_components.append({"file": rel, "parse_error": True})
-        for tag in re.findall(r"<([A-Za-z_][\w.]*)\b", text):
+        for tag in re.findall(r"<([A-Za-z_][\w.]*)\b", xml_content):
             if "." in tag and not tag.startswith(("android.", "com.google.")):
                 xml_custom_types.append({"file": rel, "type": tag})
 
@@ -219,6 +242,10 @@ def scan(root, files, expected_sha):
             "manifest_components": manifest_components,
             "manifest_permissions": manifest_permissions,
             "manifest_features": manifest_features,
+            "manifest_libraries": manifest_libraries,
+            "manifest_metadata": manifest_metadata,
+            "manifest_query_packages": manifest_query_packages,
+            "manifest_query_actions": manifest_query_actions,
             "custom_view_type_candidates": xml_custom_types,
         },
         "build_graph": {
@@ -251,7 +278,7 @@ def markdown(d):
     out += ["", "## Incoming engine references", "", f"- App source files with engine reference: **{r['app_source_files_with_reference']}**"]
     out += [f"- {x['file']}:{x['line']} — {x.get('import', x.get('reference', ''))}" for x in r["reference_lines"]]
     out += ["", "## Engine boundary", "", f"- Engine Java sources: **{len(d['engine_boundary']['source_files'])}**", f"- Files importing Android/AndroidX: {', '.join(d['engine_boundary']['files_with_android_reference']) or 'none'}", f"- Files importing client packages: {', '.join(d['engine_boundary']['files_with_nuvia_client_reference']) or 'none'}"]
-    out += ["", "## XML and build graph", "", f"- XML resource references: **{x['resource_reference_count']}**", f"- Unresolved XML resource references: **{len(x['unresolved_resource_references'])}**", f"- Manifest components: **{len(x['manifest_components'])}**", f"- Manifest permissions: **{len(x['manifest_permissions'])}**", f"- Manifest features: **{len(x['manifest_features'])}**", f"- Custom view candidates: **{len(x['custom_view_type_candidates'])}**", f"- Gradle project dependencies: **{len(b['project_dependencies'])}**", f"- Settings includes: **{len(b['settings_includes'])}**", f"- External dependency declarations: **{len(b['external_dependencies'])}**", f"- Build/source references: **{len(b['build_source_references'])}**"]
+    out += ["", "## XML and build graph", "", f"- XML resource references: **{x['resource_reference_count']}**", f"- Unresolved XML resource references: **{len(x['unresolved_resource_references'])}**", f"- Manifest components: **{len(x['manifest_components'])}**", f"- Manifest permissions: **{len(x['manifest_permissions'])}**", f"- Manifest features: **{len(x['manifest_features'])}**", f"- Manifest libraries: **{len(x['manifest_libraries'])}**", f"- Manifest metadata: **{len(x['manifest_metadata'])}**", f"- Queried packages: **{len(x['manifest_query_packages'])}**", f"- Queried actions: **{len(x['manifest_query_actions'])}**", f"- Custom view candidates: **{len(x['custom_view_type_candidates'])}**", f"- Gradle project dependencies: **{len(b['project_dependencies'])}**", f"- Settings includes: **{len(b['settings_includes'])}**", f"- External dependency declarations: **{len(b['external_dependencies'])}**", f"- Build/source references: **{len(b['build_source_references'])}**"]
     out += ["", "## Business and visual candidates", ""] + [f"- {k}: {v}" for k, v in d["business_model_candidates"]["occurrences_by_token"].items()]
     out += [f"- Numeric visual candidate lines: **{d['visual_numeric_candidates']['line_count']}**", "", "## Limitations", ""] + [f"- {x}" for x in d["limitations"]]
     out += ["", "Edges are source-level evidence, not proof of runtime calls. Candidate matches are not classified as violations without review.", ""]

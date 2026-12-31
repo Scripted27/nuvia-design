@@ -56,16 +56,22 @@ class BoundaryAuditTest(unittest.TestCase):
 
     def test_xml_resource_and_manifest_references(self):
         (self.root / "app/src/main/AndroidManifest.xml").write_text(
-            '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><uses-permission android:name="android.permission.INTERNET"/><uses-feature android:name="android.software.leanback"/><application><activity android:name="io.nuvia.tv.App"/></application></manifest>',
+            '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><uses-permission android:name="android.permission.INTERNET"/><uses-feature android:name="android.software.leanback"/><queries><package android:name="com.example.tv"/><intent><action android:name="android.intent.action.VIEW"/></intent></queries><application android:name="io.nuvia.tv.Application"><uses-library android:name="cn.example.tv.api" android:required="false"/><meta-data android:name="example.metadata" android:value="enabled"/><activity android:name="io.nuvia.tv.App"/></application></manifest>',
             encoding="utf-8",
         )
         (self.root / "app/src/main/res/layout/screen.xml").write_text(
-            '<io.nuvia.tv.CustomPanel android:background="@color/panel" android:id="@+id/panel" android:contentDescription="@android:string/ok"/>', encoding="utf-8"
+            '<io.nuvia.tv.CustomPanel android:background="@color/panel" android:id="@+id/panel" android:contentDescription="@android:string/ok"/><!-- @color/comment_only -->', encoding="utf-8"
         )
         (self.root / "app/src/main/res/values/colors.xml").write_text("<resources><color name=\"panel\">#fff</color></resources>", encoding="utf-8")
         result = self._scan()
         self.assertEqual(result["xml"]["resource_reference_count"], 2)
-        self.assertEqual(result["xml"]["manifest_components"][0]["component"], "io.nuvia.tv.App")
+        self.assertTrue(any(x["kind"] == "application" and x["component"] == "io.nuvia.tv.Application" for x in result["xml"]["manifest_components"]))
+        self.assertTrue(any(x["kind"] == "activity" and x["component"] == "io.nuvia.tv.App" for x in result["xml"]["manifest_components"]))
+        self.assertEqual(len(result["xml"]["manifest_libraries"]), 1)
+        self.assertEqual(result["xml"]["manifest_libraries"][0]["required"], "false")
+        self.assertEqual(len(result["xml"]["manifest_metadata"]), 1)
+        self.assertEqual(result["xml"]["manifest_query_packages"][0]["package"], "com.example.tv")
+        self.assertEqual(result["xml"]["manifest_query_actions"][0]["action"], "android.intent.action.VIEW")
         self.assertEqual(len(result["xml"]["manifest_permissions"]), 1)
         self.assertEqual(len(result["xml"]["manifest_features"]), 1)
         self.assertEqual(len(result["xml"]["unresolved_resource_references"]), 0)
