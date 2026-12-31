@@ -211,7 +211,7 @@ private fun TvDemoScreen() {
                     navigation = navigation,
                     onNavigationChange = { next ->
                         if (next.selectedTabId != navigation.selectedTabId) {
-                            saveViewport(navigation.selectedTabId)
+                            navigation.selectedTabId?.let(::saveViewport)
                         }
                         navigation = next
                     },
