@@ -81,7 +81,6 @@ import io.nuvia.design.core.ThemeAppearanceTokens
 import io.nuvia.design.core.applyToColor
 import io.nuvia.design.core.reduceTabNavigation
 
-/** Shared Compose theme adapter for Android mobile and Android TV. */
 private val LocalEngineTypographyCustomization = staticCompositionLocalOf { TypographyCustomizationTokens() }
 private val LocalEngineAppearance = staticCompositionLocalOf { ThemeAppearanceTokens() }
 
