@@ -33,7 +33,15 @@ jobs:
         with:
           gradle-version: "9.9.4"
       - name: Test core and build Compose demo
-        run: bash tools/test-tv-device-benchmark-syntax.sh && gradle --no-daemon --console=plain --info clean :engine-core:test :demo-android:assembleDebug :demo-tv:assembleDebug
+        run: bash tools/test-tv-device-benchmark-syntax.sh && gradle --no-daemon --console=plain --info clean :engine-core:test :demo-android:assembleDebug :demo-tv:assembleDebug :demo-tv:assembleRelease
+      - name: Record optimized Android TV APK size
+        run: |
+          set -Eeuo pipefail
+          mkdir -p artifacts
+          RELEASE_APK="$(find demo-tv/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+          test -s "$RELEASE_APK"
+          printf 'apk=%s\nbytes=%s\n' "$RELEASE_APK" "$(stat -c '%s' "$RELEASE_APK")" > artifacts/demo-tv-release-size.txt
+          sha256sum "$RELEASE_APK" > artifacts/demo-tv-release-sha256.txt
       - name: Start API 35 AOSP emulator and collect runtime evidence
         run: |
           set -Eeuo pipefail
@@ -166,4 +174,5 @@ jobs:
             artifacts/
             demo-android/build/outputs/apk/debug/demo-android-debug.apk
             demo-tv/build/outputs/apk/debug/demo-tv-debug.apk
+            demo-tv/build/outputs/apk/release/*.apk
           if-no-files-found: warn
