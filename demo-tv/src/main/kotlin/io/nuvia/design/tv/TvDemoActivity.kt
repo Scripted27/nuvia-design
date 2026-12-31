@@ -47,6 +47,7 @@ import io.nuvia.design.core.IconShape
 import io.nuvia.design.core.IconTokens
 import io.nuvia.design.core.MenuTokens
 import io.nuvia.design.core.RenderCapabilities
+import io.nuvia.design.core.ResolvedSurfaceEffects
 import io.nuvia.design.core.SurfaceEffectSpec
 import io.nuvia.design.core.TabFocusPolicy
 import io.nuvia.design.core.TabNavigationEvent
@@ -85,14 +86,14 @@ private fun TvDemoScreen() {
         mutableStateOf(TabNavigationState(selectedTabId = "home"))
     }
     val selected = tabs.firstOrNull { it.id == navigation.selectedTabId } ?: tabs.first()
-    val tokens = remember {
+    val tokens: DesignTokens = remember {
         DesignTokens(
             icons = IconTokens(sizeDp = 40f, shape = IconShape.ROUNDED),
             menus = MenuTokens(widthDp = 544f, heightDp = 720f, cornerRadiusDp = 24f),
             themeMode = ThemeMode.DARK,
         )
     }
-    val effects = remember {
+    val effects: ResolvedSurfaceEffects = remember {
         SurfaceEffectSpec(
             blurRadiusDp = 22f,
             opacity = 0.88f,
