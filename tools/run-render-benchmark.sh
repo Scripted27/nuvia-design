@@ -22,7 +22,7 @@ CAPTURE_INDEX=0
 LAST_CAPTURE_TOTAL=0
 while kill -0 "$INPUT_PID" 2>/dev/null; do
   TOTAL_RENDERED="$(adb shell dumpsys gfxinfo "$PACKAGE" 2>/dev/null | sed -n 's/^Total frames rendered:[[:space:]]*//p' | head -n 1 | tr -d '\r' || true)"
-  if [[ "$TOTAL_RENDERED" =~ ^[0-9]+$ ]] && [ "$((TOTAL_RENDERED - LAST_CAPTURE_TOTAL))" -ge 60 ]; then
+  if [[ "$TOTAL_RENDERED" =~ ^[0-9]+$ ]] && [ "$((TOTAL_RENDERED - LAST_CAPTURE_TOTAL))" -ge 40 ]; then
     printf -v SNAPSHOT 'artifacts/benchmark-framestats-batch-%03d.txt' "$CAPTURE_INDEX"
     adb shell dumpsys gfxinfo "$PACKAGE" framestats > "$SNAPSHOT"
     LAST_CAPTURE_TOTAL="$TOTAL_RENDERED"
