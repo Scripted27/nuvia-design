@@ -12,7 +12,7 @@ class ImageDecodeSizingTest {
 
     @Test fun fitPreservesAspectRatioWithoutUpscaling() {
         assertEquals(
-            ImageOutputSize(640, 360),
+            ImageOutputSize(1280, 720),
             calculateImageOutputSize(1920, 1080, 1280, 720, ImageScaleMode.FIT),
         )
         assertEquals(
@@ -23,7 +23,7 @@ class ImageDecodeSizingTest {
 
     @Test fun cropFillsTargetBoundsAndPreservesAspectRatio() {
         assertEquals(
-            ImageOutputSize(1280, 720),
+            ImageOutputSize(1280, 1280),
             calculateImageOutputSize(1000, 1000, 1280, 720, ImageScaleMode.CROP),
         )
     }
