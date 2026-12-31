@@ -8,33 +8,26 @@ export BENCHMARK_INTERVAL_SECONDS="$INTERVAL"
 mkdir -p artifacts
 adb shell pidof "$PACKAGE" >/dev/null
 
-# The TV viewport smoke intentionally leaves focus on library-item-13. Restart
-# the demo so the benchmark begins on the tab bar; horizontal D-pad events sent
-# while a list row owns focus do not exercise tab navigation or render frames.
-adb shell am force-stop "$PACKAGE"
+# The viewport smoke leaves focus on library-item-13. Walk focus back to
+# the tab bar with real D-pad UP input instead of force-stopping/relaunching:
+# a cold relaunch does not reliably re-request Compose initial focus on API 36.
 adb logcat -c
-timeout 45s adb shell am start -W -n "$ACTIVITY" > artifacts/benchmark-tv-startup.txt 2>&1
-grep -Fq "Status: ok" artifacts/benchmark-tv-startup.txt || {
-  echo "TV benchmark could not relaunch the demo activity." >&2
-  cat artifacts/benchmark-tv-startup.txt >&2 || true
-  exit 1
-}
 TAB_FOCUS_READY=0
-for attempt in $(seq 1 120); do
-  FOREGROUND="$(adb shell dumpsys activity activities 2>/dev/null | grep -E 'mResumedActivity|topResumedActivity' | grep -F "$PACKAGE" || true)"
-  WINDOW_FOCUSED="$(adb shell dumpsys window 2>/dev/null | grep 'mCurrentFocus=' | grep -F "$PACKAGE" || true)"
+for attempt in $(seq 1 20); do
+  adb shell input keyevent 19
+  sleep 0.30
   APP_LOG="$(adb logcat -d -s NuviaDesignTvDemo:I '*:S' 2>/dev/null || true)"
-  if [ -n "$FOREGROUND" ] && [ -n "$WINDOW_FOCUSED" ] && printf '%s\n' "$APP_LOG" | grep -Fq 'focused_tab=home;selected_tab=home'; then
+  if printf '%s\\n' "$APP_LOG" | grep -Fq 'focused_tab=home;selected_tab=home'; then
     TAB_FOCUS_READY=1
     break
   fi
-  sleep 0.25
 done
 if [ "$TAB_FOCUS_READY" -ne 1 ]; then
-  adb logcat -d -t 12000 > artifacts/benchmark-tv-startup-logcat.txt || true
-  echo "TV benchmark did not regain initial tab-bar focus after relaunch." >&2
+  adb logcat -d -t 12000 > artifacts/benchmark-tv-focus-handoff-logcat.txt || true
+  echo "TV benchmark could not move D-pad focus from the list back to the Home tab." >&2
   exit 1
 fi
+printf '%s\\n' "$APP_LOG" > artifacts/benchmark-tv-focus-handoff-logcat.txt
 
 # Warm-up is excluded from measured framestats, and proves left/right D-pad
 # events really traverse the tab bar before the counters are reset.
