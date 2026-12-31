@@ -7,12 +7,16 @@ Date de contrôle : 31 décembre 2026 (CET). Aucun fichier du dépôt client
 
 - Dépôt client : `Scripted27/nuvia`
 - Branche auditée : `test/chatgpt-google-tv-home`
-- HEAD : `39a291c54074b4cd2a1dbb3f96339c6fdbd821ca`
+- HEAD : `3a72472d0886efa1ad69f440d7cd4281614508a2`
 - `main` client : `a502e69fd2ed491b7570b05f55498d6d8df75f89`
 - PR client #128 : ouverte, draft, non fusionnée, base `integration/prochaine-version`
-- Le HEAD 39a291c ajoute uniquement le retrait de trois clés i18n obsolètes
-  dans chacun des 29 catalogues (87 suppressions de clés). Les sources moteur
-  et UI n'ont pas changé depuis le contrôle 6312de7.
+- Depuis le contrôle 39a291c, huit commits client ont ajouté les lots 0b à 5 :
+reseed des goldens tabs-content/tabs-library après capture revue, audit
+géométrique, hint 40→60 %, correction ShellCheck, compteurs Continuer,
+diagnostic HOME trois états, normalisation IANA et résumé de cause CI.
+Les six sources Java modifiées ou ajoutées ont été relues : aucune n'ajoute
+d'import du moteur universel ni de Compose. Aucun fichier du dépôt client
+n'a été modifié par le présent audit.
 
 ## Résultat de l'analyse statique
 
@@ -57,7 +61,7 @@ juridiquement et techniquement séparés.
 
 Sur le HEAD 39a291c :
 
-- Check run `52887746613` : SUCCESS ;
+- Check run `52895037991` sur le HEAD 3a72472 : SUCCESS ;
 - `EngineHarness 16 checks OK` ;
 - `BlurThemeTest: 20 checks OK` ;
 - audit automatisé : `engine_java_files=1`,
@@ -67,9 +71,11 @@ Sur le HEAD 39a291c :
   prouvées ni une analyse AST ;
 - budget APK : `Nuvia.apk = 1 555 276 octets`, plafond
   `4 194 304 octets` respecté ;
-- Emulator run `52887746477` : FAILURE sur la comparaison RMSE des goldens
-  pour cinq matrices ; TV 4K API 34 est la seule matrice verte. Aucun seuil
-  n'a été relevé et aucun golden n'a été reseed par cet audit.
+- Emulator run `52895038024` sur le HEAD 3a72472 : SUCCESS sur les six matrices
+  (Mobile API 34/36, TV API 34/36, TV 720p API 34, TV 4K API 34). Le lot
+  0b a reseed les captures tabs-content/tabs-library après revue des captures ;
+  les seuils RMSE/SSIM/MAE/PSNR n'ont pas été relevés. Aucun golden n'a été
+  modifié par le présent audit.
 
 ## Limites et écarts à traiter avant toute migration d'écran
 
@@ -90,6 +96,15 @@ Sur le HEAD 39a291c :
    universel ; aucune consommation AAR/Maven n'est prouvée.
 5. Le run Emulator client n'est pas entièrement vert. Les goldens restent
    bloquants selon les critères existants.
+
+## État de livraison client au HEAD 3a72472
+
+- PR #128 reste ouverte en draft, base `integration/prochaine-version` ;
+  `main` reste `a502e69fd2ed491b7570b05f55498d6d8df75f89`.
+- Dernière release publiée : v2.0, `Nuvia.apk` = 2 264 093 octets ;
+  aucune v2.0.1 n'est publiée à ce contrôle.
+- Les six jobs Emulator et le Check sont verts sur 3a72472. Cela ne constitue
+  pas encore une validation sur la Xiaomi TV Box physique.
 
 ## Verdict
 
