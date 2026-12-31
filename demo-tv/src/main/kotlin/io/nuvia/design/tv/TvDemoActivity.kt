@@ -117,11 +117,11 @@ private fun TvDemoScreen() {
         Box(
             Modifier.fillMaxSize()
                 .background(Brush.linearGradient(listOf(Ink, Color(0xFF101D32), Color(0xFF17283C))))
-                .padding(horizontal = 64.dp, vertical = 48.dp)
+                .padding(horizontal = 64.dp, vertical = 36.dp)
         ) {
             Column(
                 Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(34.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 Row(
                     Modifier.fillMaxWidth(),
@@ -132,7 +132,7 @@ private fun TvDemoScreen() {
                         Text(
                             "NUVIA DESIGN ENGINE",
                             color = Color.White,
-                            fontSize = 34.sp,
+                            fontSize = 32.sp,
                             fontWeight = FontWeight.Black,
                         )
                         Text(
@@ -196,7 +196,7 @@ private fun TvDemoScreen() {
                             Text(
                                 tab.label,
                                 color = if (focused) Accent else Color.White,
-                                fontSize = 20.sp,
+                                fontSize = 18.sp,
                                 fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium,
                             )
                         }
@@ -214,7 +214,7 @@ private fun TvDemoScreen() {
                         Text(
                             "Un contrat portable, un vrai rendu TV.",
                             color = Color.White,
-                            fontSize = 30.sp,
+                            fontSize = 28.sp,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
@@ -231,7 +231,7 @@ private fun TvDemoScreen() {
                         Text(
                             "D-PAD : gauche / droite pour changer d'onglet  •  OK pour activer",
                             color = Muted,
-                            fontSize = 17.sp,
+                            fontSize = 15.sp,
                         )
                     }
 
@@ -240,7 +240,7 @@ private fun TvDemoScreen() {
                             .clip(RoundedCornerShape(tokens.menus.cornerRadiusDp.dp))
                             .background(Panel.copy(alpha = 0.96f))
                             .border(1.dp, Color(0xFF40536B), RoundedCornerShape(tokens.menus.cornerRadiusDp.dp))
-                            .padding(28.dp),
+                            .padding(24.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         Text("CONTRATS MOTEUR", color = Accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
