@@ -17,3 +17,7 @@ lancement Leanback, le focus D-pad, une capture 1920×1080, PSS et gfxinfo.
 
 Les chiffres de CI caractérisent uniquement l'émulateur Android TV logiciel.
 Ils ne remplacent pas une mesure sur MiBox physique.
+
+## Mesures sur matériel réel
+
+Après connexion ADB d'une vraie Android TV, exécuter `bash tools/run-tv-device-benchmark.sh`. Le script refuse les émulateurs et produit un échantillon soutenu de 300+ frames, PSS/RSS, startup et capture. Voir `docs/physical-tv-validation.md`.
