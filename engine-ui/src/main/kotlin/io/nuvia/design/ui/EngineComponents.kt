@@ -385,17 +385,49 @@ internal fun ColorPaletteTokens.toComposeColorScheme(darkTheme: Boolean): ColorS
 }
 
 internal fun io.nuvia.design.core.TypographyTokens.toComposeTypography(
-    customization: TypographyCustomizationTokens = TypographyCustomizationTokens(),
+    customization: TypographyCustomizationTokens? = null,
     finalBackgroundArgb: Long = 0xFFFFFFFFL,
     appearance: ThemeAppearanceTokens = ThemeAppearanceTokens(),
     fontFamily: FontFamily? = null,
 ): Typography {
+    val family = fontFamily ?: FontFamily.Default
+    if (customization == null) {
+        // Preserve the base visual-token contract when no user override is supplied.
+        // This path is deliberately free of Android Typeface calls for JVM unit tests.
+        return Typography(
+            bodyLarge = TextStyle(
+                fontFamily = family,
+                fontSize = bodySizeSp.sp,
+                lineHeight = bodyLineHeightSp.sp,
+            ),
+            bodyMedium = TextStyle(
+                fontFamily = family,
+                fontSize = bodySizeSp.sp,
+                lineHeight = bodyLineHeightSp.sp,
+            ),
+            bodySmall = TextStyle(
+                fontFamily = family,
+                fontSize = captionSizeSp.sp,
+            ),
+            titleLarge = TextStyle(
+                fontFamily = family,
+                fontSize = titleSizeSp.sp,
+                lineHeight = titleLineHeightSp.sp,
+            ),
+            titleMedium = TextStyle(
+                fontFamily = family,
+                fontSize = subtitleSizeSp.sp,
+            ),
+            headlineLarge = TextStyle(
+                fontFamily = family,
+                fontSize = displaySizeSp.sp,
+            ),
+        )
+    }
+
     val scale = customization.fontSizeSp / bodySizeSp
     val option = FontFamilyCatalog.find(customization.fontFamilyId)
         ?: error("Unknown engine font family: ${customization.fontFamilyId}")
-    // Keep this token-to-Compose adapter JVM-testable; platform Typeface resolution
-    // is supplied by EngineTheme/EngineText at the Android composition boundary.
-    val family = fontFamily ?: FontFamily.Default
     val weight = FontWeight(customization.fontWeight)
     val color = Color(customization.resolveTextColor(finalBackgroundArgb, appearance).toInt())
     return Typography(
