@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+PACKAGE="io.nuvia.design.demo.tv"
+ACTIVITY="${PACKAGE}/.TvDemoActivity"
+APK="demo-tv/build/outputs/apk/debug/demo-tv-debug.apk"
+mkdir -p artifacts
+adb wait-for-device
+test -s "$APK"
+adb shell pm list features | grep -Fq "android.software.leanback" || {
+  echo "The connected emulator does not expose the Android TV Leanback feature." >&2
+  exit 1
+}
+adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER   | grep -Fq "$PACKAGE" || {
+  echo "The TV demo is not discoverable through LEANBACK_LAUNCHER." >&2
+  exit 1
+}
+adb install -r "$APK"
+adb logcat -c
+adb shell am force-stop "$PACKAGE" || true
+adb shell am start -n "$ACTIVITY" | tee artifacts/tv-startup.txt
+PID=""
+FOREGROUND=""
+WINDOW_FOCUSED=""
+for attempt in $(seq 1 240); do
+  PID="$(adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' || true)"
+  if [ -n "$PID" ]; then
+    FOREGROUND="$(adb shell dumpsys activity activities 2>/dev/null | grep -E 'mResumedActivity|topResumedActivity' | grep -F "$PACKAGE" || true)"
+    WINDOW_FOCUSED="$(adb shell dumpsys window 2>/dev/null | grep 'mCurrentFocus=' | grep -F "$PACKAGE" || true)"
+    if [ -n "$FOREGROUND" ] && [ -n "$WINDOW_FOCUSED" ]; then break; fi
+  fi
+  sleep 0.25
+done
+if [ -z "$PID" ] || [ -z "$FOREGROUND" ] || [ -z "$WINDOW_FOCUSED" ]; then
+  adb logcat -d -t 12000 > artifacts/tv-logcat.txt || true
+  adb shell dumpsys activity activities > artifacts/tv-activity-state.txt 2>&1 || true
+  adb shell dumpsys window > artifacts/tv-window-state.txt 2>&1 || true
+  echo "Android TV demo did not reach a focused foreground window." >&2
+  exit 1
+fi
+printf 'pid=%s\n' "$PID" > artifacts/tv-process.txt
+printf '%s\n' "$FOREGROUND" > artifacts/tv-activity-state.txt
+printf '%s\n' "$WINDOW_FOCUSED" > artifacts/tv-window-focus.txt
+sleep 3
+adb shell input keyevent 22
+sleep 1
+adb logcat -d -s NuviaDesignTvDemo:I '*:S' > artifacts/tv-interaction-logcat.txt
+grep -Fq 'focused_tab=library;selected_tab=library' artifacts/tv-interaction-logcat.txt || {
+  echo "D-pad RIGHT did not move focus and selection to the Library tab." >&2
+  exit 1
+}
+adb exec-out screencap -p > artifacts/tv-demo.png
+python3 - <<'PY'
+import struct
+from pathlib import Path
+png = Path("artifacts/tv-demo.png").read_bytes()
+if len(png) < 24 or png[:8] != bytes([137, 80, 78, 71, 13, 10, 26, 10]) or png[12:16] != b"IHDR":
+    raise SystemExit("TV screenshot is not a valid PNG.")
+width, height = struct.unpack(">II", png[16:24])
+Path("artifacts/tv-screenshot-dimensions.txt").write_text(
+    f"width={width}\nheight={height}\nbytes={len(png)}\n", encoding="utf-8"
+)
+if (width, height) != (1920, 1080):
+    raise SystemExit(f"TV screenshot must be 1920x1080, got {width}x{height}.")
+PY
+adb logcat -d --pid="$PID" > artifacts/tv-app-logcat.txt
+adb shell dumpsys -t 60 meminfo "$PACKAGE" > artifacts/tv-meminfo.txt
+grep -q 'DUMP TIMEOUT' artifacts/tv-meminfo.txt && {
+  echo "Android TV memory dump timed out." >&2
+  exit 1
+}
+grep -Eq 'TOTAL[[:space:]]+[0-9]+' artifacts/tv-meminfo.txt || {
+  echo "Android TV memory dump has no TOTAL PSS row." >&2
+  exit 1
+}
+adb shell dumpsys gfxinfo "$PACKAGE" > artifacts/tv-gfxinfo.txt
+FRAME_COUNT="$(sed -n 's/^Total frames rendered:[[:space:]]*//p' artifacts/tv-gfxinfo.txt | head -n 1)"
+if ! [[ "$FRAME_COUNT" =~ ^[0-9]+$ ]] || [ "$FRAME_COUNT" -lt 5 ]; then
+  echo "Android TV gfxinfo has fewer than five rendered frames (count: ${FRAME_COUNT:-missing})." >&2
+  exit 1
+fi
+{
+  printf 'renderer_scope=Android TV API 36 emulator; SwiftShader software renderer only\n'
+  printf 'leanback_feature=present\n'
+  printf 'launcher_category=LEANBACK_LAUNCHER\n'
+  printf 'dpad_right=focused and selected library tab\n'
+  printf 'total_frames=%s\n' "$FRAME_COUNT"
+} > artifacts/tv-demo-summary.txt
+adb shell getprop ro.build.version.sdk > artifacts/tv-api-level.txt
+adb shell getprop ro.build.characteristics > artifacts/tv-build-characteristics.txt
+echo "Android TV Leanback launch, D-pad focus selection, 1920x1080 capture, PSS and gfxinfo checks passed."

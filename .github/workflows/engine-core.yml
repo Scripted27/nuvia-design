@@ -33,7 +33,7 @@ jobs:
         with:
           gradle-version: "9.9.4"
       - name: Test core and build Compose demo
-        run: gradle --no-daemon --console=plain --info clean :engine-core:test :demo-android:assembleDebug
+        run: gradle --no-daemon --console=plain --info clean :engine-core:test :demo-android:assembleDebug :demo-tv:assembleDebug
       - name: Start API 35 AOSP emulator and collect runtime evidence
         run: |
           set -Eeuo pipefail
@@ -101,6 +101,64 @@ jobs:
           done
           bash tools/run-demo-smoke.sh
           bash tools/run-render-benchmark.sh
+      - name: Start Android TV API 36 emulator and validate D-pad demo
+        run: |
+          set -Eeuo pipefail
+          mkdir -p artifacts
+          sudo chmod 666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          sdkmanager --install "emulator" "system-images;android-36;android-tv;x86_64"
+          echo "no" | avdmanager create avd --force --name nuvia-tv-ci --package "system-images;android-36;android-tv;x86_64" --device "tv_1080p"
+          test -x "$ANDROID_HOME/emulator/emulator"
+          "$ANDROID_HOME/emulator/emulator" -avd nuvia-tv-ci -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 1536 > artifacts/tv-emulator.log 2>&1 &
+          TV_EMULATOR_PID=$!
+          echo "$TV_EMULATOR_PID" > artifacts/tv-emulator.pid
+          trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
+          adb start-server
+          BOOTED=0
+          for attempt in $(seq 1 900); do
+            if adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -q '^1        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compose-demo-evidence
+          path: |
+            artifacts/
+            demo-android/build/outputs/apk/debug/demo-android-debug.apk
+            demo-tv/build/outputs/apk/debug/demo-tv-debug.apk
+          if-no-files-found: warn
+; then
+              BOOTED=1
+              break
+            fi
+            if [ "$((attempt % 15))" -eq 0 ]; then
+              adb start-server >/dev/null 2>&1 || true
+              adb reconnect offline >/dev/null 2>&1 || true
+            fi
+            sleep 1
+          done
+          if [ "$BOOTED" -ne 1 ]; then
+            tail -n 300 artifacts/tv-emulator.log || true
+            echo "Android TV emulator did not complete boot within 900 seconds." >&2
+            exit 1
+          fi
+          PACKAGE_MANAGER_READY=0
+          for attempt in $(seq 1 60); do
+            if adb shell cmd package list packages >/dev/null 2>&1; then
+              PACKAGE_MANAGER_READY=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$PACKAGE_MANAGER_READY" -ne 1 ]; then
+            adb logcat -d -t 16000 > artifacts/tv-boot-logcat.txt || true
+            echo "Android TV PackageManager remained unavailable." >&2
+            exit 1
+          fi
+          adb shell wm size 1920x1080
+          adb shell wm density 320
+          adb shell wm size > artifacts/tv-display-size.txt
+          adb shell wm density > artifacts/tv-display-density.txt
+          bash tools/run-tv-demo-smoke.sh
       - name: Upload demo evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -109,4 +167,5 @@ jobs:
           path: |
             artifacts/
             demo-android/build/outputs/apk/debug/demo-android-debug.apk
+            demo-tv/build/outputs/apk/debug/demo-tv-debug.apk
           if-no-files-found: warn
