@@ -32,7 +32,26 @@ if [ "$LEANBACK_READY" -ne 1 ]; then
   echo "Android TV Leanback feature was not confirmed after five ADB attempts; raw response saved in artifacts/tv-features.txt." >&2
   exit 1
 fi
-timeout 120s adb install -r "$APK"
+INSTALL_SUCCESS=0
+for attempt in $(seq 1 5); do
+  INSTALL_LOG="artifacts/tv-install-attempt-$attempt.txt"
+  if timeout 120s adb install -r "$APK" > "$INSTALL_LOG" 2>&1; then
+    INSTALL_SUCCESS=1
+    break
+  fi
+  echo "TV APK install attempt $attempt failed; reconnecting the existing emulator transport." >&2
+  cat "$INSTALL_LOG" >&2 || true
+  adb devices -l >> artifacts/tv-adb-devices.txt 2>&1 || true
+  adb reconnect offline >/dev/null 2>&1 || true
+  timeout 30s adb wait-for-device >/dev/null 2>&1 || true
+  sleep 2
+done
+if [ "$INSTALL_SUCCESS" -ne 1 ]; then
+  adb devices -l > artifacts/tv-adb-devices-final.txt 2>&1 || true
+  adb logcat -d -t 12000 > artifacts/tv-install-failure-logcat.txt 2>&1 || true
+  echo "TV APK install failed after five transport recovery attempts." >&2
+  exit 1
+fi
 adb logcat -c
 adb shell am force-stop "$PACKAGE" || true
 timeout 45s adb shell pm list packages -3 > artifacts/tv-installed-packages.txt
