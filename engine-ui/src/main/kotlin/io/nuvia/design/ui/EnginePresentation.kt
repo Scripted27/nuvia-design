@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.widthIn
@@ -33,7 +32,7 @@ fun EngineTabPresentationSurface(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier) {
         val width = if (tokens.widthDp > 0f) Modifier.widthIn(max = tokens.widthDp.dp) else Modifier
         val height = if (tokens.heightDp > 0f) Modifier.heightIn(max = tokens.heightDp.dp) else Modifier
         val alignment = when (tokens.placement) {
@@ -70,7 +69,7 @@ fun EngineMenuPresentationSurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val resolved = tokens.resolve(hasBackdropRenderer = backdropPreview != null)
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier) {
         val alignment = when (tokens.placement) {
             MenuPlacement.FIXED -> Alignment.TopEnd
             MenuPlacement.FLOATING -> Alignment.CenterEnd
