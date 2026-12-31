@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "nuvia-design-engine"
-include(":engine-core", ":demo-android", ":demo-tv")
+include(":engine-core", ":engine-ui", ":demo-android", ":demo-tv")

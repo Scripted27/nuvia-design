@@ -1,0 +1,236 @@
+package io.nuvia.design.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.isSystemInDarkTheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.nuvia.design.core.DesignTokens
+import io.nuvia.design.core.TabFocusPolicy
+import io.nuvia.design.core.TabNavigationEvent
+import io.nuvia.design.core.TabNavigationState
+import io.nuvia.design.core.ThemeMode
+import io.nuvia.design.core.reduceTabNavigation
+
+/** Shared Compose theme adapter for Android mobile and Android TV. */
+@Composable
+fun EngineTheme(
+    tokens: DesignTokens,
+    colorScheme: ColorScheme? = null,
+    content: @Composable () -> Unit,
+) {
+    val systemDark = isSystemInDarkTheme()
+    val dark = when (tokens.themeMode) {
+        ThemeMode.SYSTEM -> systemDark
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+    MaterialTheme(
+        colorScheme = colorScheme ?: if (dark) darkColorScheme() else lightColorScheme(),
+        content = content,
+    )
+}
+
+data class EngineTab(
+    val id: String,
+    val label: String,
+    val enabled: Boolean = true,
+) {
+    init {
+        require(id.isNotBlank()) { "Tab id must not be blank." }
+        require(label.isNotBlank()) { "Tab label must not be blank." }
+    }
+}
+
+data class EngineTabBarColors(
+    val container: Color = Color.Transparent,
+    val selectedContainer: Color = Color(0x2E78D7C2),
+    val focusedContainer: Color = Color(0x2E78D7C2),
+    val border: Color = Color(0xFF40536B),
+    val focusedBorder: Color = Color(0xFF78D7C2),
+    val content: Color = Color.White,
+    val selectedContent: Color = Color(0xFF78D7C2),
+)
+
+object EngineTabBarDefaults {
+    fun colors(
+        container: Color = Color.Transparent,
+        selectedContainer: Color = Color(0x2E78D7C2),
+        focusedContainer: Color = Color(0x2E78D7C2),
+        border: Color = Color(0xFF40536B),
+        focusedBorder: Color = Color(0xFF78D7C2),
+        content: Color = Color.White,
+        selectedContent: Color = Color(0xFF78D7C2),
+    ) = EngineTabBarColors(
+        container, selectedContainer, focusedContainer, border,
+        focusedBorder, content, selectedContent,
+    )
+}
+
+/**
+ * Shared tab strip. Focus selection is policy-driven by engine-core; touch/click
+ * activation is supported by the same component on mobile.
+ */
+@Composable
+fun EngineTabBar(
+    tabs: List<EngineTab>,
+    navigation: TabNavigationState,
+    onNavigationChange: (TabNavigationState) -> Unit,
+    policy: TabFocusPolicy = TabFocusPolicy.FOCUS_SELECT,
+    modifier: Modifier = Modifier,
+    colors: EngineTabBarColors = EngineTabBarDefaults.colors(),
+    itemSpacing: Dp = 12.dp,
+    shape: Shape = RoundedCornerShape(18.dp),
+    horizontalPadding: Dp = 22.dp,
+    verticalPadding: Dp = 13.dp,
+    fontSize: TextUnit = 16.sp,
+    requestInitialFocus: Boolean = false,
+    onTabFocus: (String) -> Unit = {},
+) {
+    val requesters = remember(tabs) { tabs.map { FocusRequester() } }
+    LaunchedEffect(requestInitialFocus, requesters) {
+        if (requestInitialFocus) requesters.firstOrNull()?.requestFocus()
+    }
+
+    Row(
+        modifier = modifier.focusGroup(),
+        horizontalArrangement = Arrangement.spacedBy(itemSpacing),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        tabs.forEachIndexed { index, tab ->
+            val focused = navigation.focusedTabId == tab.id
+            val selected = navigation.selectedTabId == tab.id
+            val container = when {
+                selected -> colors.selectedContainer
+                focused -> colors.focusedContainer
+                else -> colors.container
+            }
+            Box(
+                Modifier
+                    .focusRequester(requesters[index])
+                    .onFocusChanged { state ->
+                        if (state.isFocused && tab.enabled) {
+                            val next = reduceTabNavigation(
+                                navigation,
+                                TabNavigationEvent.Focus(tab.id),
+                                policy,
+                            )
+                            if (next != navigation) onNavigationChange(next)
+                            onTabFocus(tab.id)
+                        }
+                    }
+                    .onKeyEvent { event ->
+                        if (
+                            event.type == KeyEventType.KeyUp &&
+                            (event.key == Key.Enter || event.key == Key.DirectionCenter)
+                        ) {
+                            onNavigationChange(
+                                reduceTabNavigation(
+                                    navigation,
+                                    TabNavigationEvent.Activate(tab.id),
+                                    policy,
+                                ),
+                            )
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    .clickable(enabled = tab.enabled) {
+                        onNavigationChange(
+                            reduceTabNavigation(
+                                navigation,
+                                TabNavigationEvent.Activate(tab.id),
+                                policy,
+                            ),
+                        )
+                    }
+                    .focusable(enabled = tab.enabled)
+                    .clip(shape)
+                    .background(container)
+                    .border(
+                        width = if (focused) 2.dp else 1.dp,
+                        color = if (focused) colors.focusedBorder else colors.border,
+                        shape = shape,
+                    )
+                    .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+            ) {
+                Text(
+                    text = tab.label,
+                    color = if (selected) colors.selectedContent else colors.content,
+                    fontSize = fontSize,
+                    fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Shared token-sized panel. The caller resolves effect capabilities in core and
+ * supplies the resulting opacity. Blur remains a platform adapter operation;
+ * this composable deliberately does not blur its own text/content as a fake
+ * substitute for backdrop blur.
+ */
+@Composable
+fun EnginePanel(
+    tokens: DesignTokens,
+    opacity: Float = 1f,
+    modifier: Modifier = Modifier,
+    width: Dp = tokens.menus.widthDp.dp,
+    maxHeight: Dp = tokens.menus.heightDp.dp,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
+    borderColor: Color = MaterialTheme.colorScheme.outline,
+    shape: Shape = RoundedCornerShape(tokens.menus.cornerRadiusDp.dp),
+    contentPadding: PaddingValues = PaddingValues(24.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    require(opacity.isFinite() && opacity in 0f..1f) { "Panel opacity must be within 0..1." }
+    Column(
+        modifier = modifier
+            .width(width)
+            .heightIn(max = maxHeight)
+            .clip(shape)
+            .background(containerColor.copy(alpha = opacity))
+            .border(1.dp, borderColor, shape)
+            .padding(contentPadding),
+        content = content,
+    )
+}
