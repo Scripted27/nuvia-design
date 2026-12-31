@@ -235,10 +235,10 @@ fun EnginePanel(
     maxHeight: Dp = tokens.menus.heightDp.dp,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     borderColor: Color = MaterialTheme.colorScheme.outline,
-    borderWidth: Dp = visualTokens.components.panelBorderWidthDp.dp,
     shape: Shape = RoundedCornerShape(tokens.menus.cornerRadiusDp.dp),
     visualTokens: VisualTokens = VisualTokens(),
     contentPadding: PaddingValues = PaddingValues(visualTokens.components.panelContentPaddingDp.dp),
+    borderWidth: Dp = visualTokens.components.panelBorderWidthDp.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     require(opacity.isFinite() && opacity in 0f..1f) { "Panel opacity must be within 0..1." }
