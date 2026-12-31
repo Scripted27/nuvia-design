@@ -101,6 +101,11 @@ fun EngineTheme(
         ThemeMode.SYSTEM -> systemDark
     }
     val palette = visualTokens.colorsFor(tokens.themeMode, systemDark).withAppearance(appearance)
+    val fontOption = FontFamilyCatalog.find(typographyCustomization.fontFamilyId)
+        ?: error("Unknown engine font family: ${typographyCustomization.fontFamilyId}")
+    val fontFamily = remember(typographyCustomization.fontFamilyId) {
+        FontFamily(Typeface.create(fontOption.platformFamilyName, Typeface.NORMAL))
+    }
     val resolvedScheme = colorScheme ?: palette.toComposeColorScheme(darkTheme)
     val finalSurface = resolvedScheme.surface.compositeOver(resolvedScheme.background)
     val finalSurfaceArgb = finalSurface.toArgb().toLong() and 0xFFFFFFFFL
@@ -114,6 +119,7 @@ fun EngineTheme(
                 customization = typographyCustomization,
                 finalBackgroundArgb = finalSurfaceArgb,
                 appearance = appearance,
+                fontFamily = fontFamily,
             ),
             content = content,
         )
@@ -142,7 +148,9 @@ fun EngineText(
     val foregroundArgb = typography.resolveTextColor(backgroundArgb, effects)
     val option = FontFamilyCatalog.find(typography.fontFamilyId)
         ?: error("Unknown engine font family: ${typography.fontFamilyId}")
-    val family = FontFamily(Typeface.create(option.platformFamilyName, Typeface.NORMAL))
+    val family = remember(typography.fontFamilyId) {
+        FontFamily(Typeface.create(option.platformFamilyName, Typeface.NORMAL))
+    }
     Text(
         text = text,
         modifier = modifier,
@@ -380,11 +388,12 @@ internal fun io.nuvia.design.core.TypographyTokens.toComposeTypography(
     customization: TypographyCustomizationTokens = TypographyCustomizationTokens(),
     finalBackgroundArgb: Long = 0xFFFFFFFFL,
     appearance: ThemeAppearanceTokens = ThemeAppearanceTokens(),
+    fontFamily: FontFamily? = null,
 ): Typography {
     val scale = customization.fontSizeSp / bodySizeSp
     val option = FontFamilyCatalog.find(customization.fontFamilyId)
         ?: error("Unknown engine font family: ${customization.fontFamilyId}")
-    val family = FontFamily(Typeface.create(option.platformFamilyName, Typeface.NORMAL))
+    val family = fontFamily ?: FontFamily(Typeface.create(option.platformFamilyName, Typeface.NORMAL))
     val weight = FontWeight(customization.fontWeight)
     val color = Color(customization.resolveTextColor(finalBackgroundArgb, appearance).toInt())
     return Typography(
