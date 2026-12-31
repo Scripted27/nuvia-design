@@ -65,6 +65,8 @@ internal fun scaleImageVariant(
     val cropTop = ((scaled.height - targetHeight) / 2).coerceAtLeast(0)
     val cropWidth = min(targetWidth, scaled.width)
     val cropHeight = min(targetHeight, scaled.height)
-    return if (cropWidth == scaled.width && cropHeight == scaled.height) scaled
-    else Bitmap.createBitmap(scaled, cropLeft, cropTop, cropWidth, cropHeight, null, true)
+    if (cropWidth == scaled.width && cropHeight == scaled.height) return scaled
+    val cropped = Bitmap.createBitmap(scaled, cropLeft, cropTop, cropWidth, cropHeight, null, true)
+    if (scaled !== source && !scaled.isRecycled) scaled.recycle()
+    return cropped
 }
