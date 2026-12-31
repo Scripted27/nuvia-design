@@ -10,6 +10,7 @@ adb shell pm list features | grep -Fq "android.software.leanback" || {
   echo "The connected emulator does not expose the Android TV Leanback feature." >&2
   exit 1
 }
+adb install -r "$APK"
 adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER   | grep -Fq "$PACKAGE" || {
   echo "The TV demo is not discoverable through LEANBACK_LAUNCHER." >&2
   exit 1
