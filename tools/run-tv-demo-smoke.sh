@@ -21,12 +21,19 @@ timeout 20s adb shell pm list features | grep -Fq "android.software.leanback" ||
 timeout 120s adb install -r "$APK"
 adb logcat -c
 adb shell am force-stop "$PACKAGE" || true
-timeout 45s adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -p "$PACKAGE" | tee artifacts/tv-startup.txt
-grep -Fq "Status: ok" artifacts/tv-startup.txt || {
-  adb shell dumpsys package "$PACKAGE" > artifacts/tv-package-dump.txt 2>&1 || true
+timeout 45s adb shell pm list packages -3 > artifacts/tv-installed-packages.txt
+adb shell dumpsys package "$PACKAGE" > artifacts/tv-package-dump.txt 2>&1 || true
+set +e
+timeout 45s adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -p "$PACKAGE" > artifacts/tv-startup.txt 2>&1
+LEANBACK_STATUS=$?
+set -e
+if [ "$LEANBACK_STATUS" -ne 0 ] || ! grep -Fq "Status: ok" artifacts/tv-startup.txt; then
+  timeout 45s adb shell am start -W -n "$PACKAGE/io.nuvia.design.tv.TvDemoActivity" > artifacts/tv-explicit-startup.txt 2>&1 || true
   echo "Android TV LEANBACK_LAUNCHER intent did not start the demo activity." >&2
+  cat artifacts/tv-startup.txt >&2 || true
+  cat artifacts/tv-explicit-startup.txt >&2 || true
   exit 1
-}
+fi
 grep -Fq "$PACKAGE" artifacts/tv-startup.txt || {
   echo "Leanback launch output does not identify the demo package." >&2
   exit 1
