@@ -28,7 +28,7 @@ while kill -0 "$INPUT_PID" 2>/dev/null; do
     LAST_CAPTURE_TOTAL="$TOTAL_RENDERED"
     CAPTURE_INDEX="$((CAPTURE_INDEX + 1))"
   fi
-  sleep 2
+  sleep 1
 done
 wait "$INPUT_PID"
 sleep 2
