@@ -391,7 +391,7 @@ internal fun io.nuvia.design.core.TypographyTokens.toComposeTypography(
     return Typography(
         bodyLarge = TextStyle(
             color = color, fontFamily = family, fontWeight = weight,
-            fontSize = bodySizeSp * scale.sp.value.let { it }.sp,
+            fontSize = (bodySizeSp * scale).sp,
             lineHeight = (bodySizeSp * customization.lineHeightMultiplier).sp,
         ),
         bodyMedium = TextStyle(
