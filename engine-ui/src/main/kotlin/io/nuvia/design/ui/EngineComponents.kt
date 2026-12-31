@@ -47,6 +47,7 @@ import io.nuvia.design.core.ColorPaletteTokens
 import io.nuvia.design.core.DesignTokens
 import io.nuvia.design.core.VisualTokens
 import io.nuvia.design.core.TabFocusPolicy
+import io.nuvia.design.core.TabNavigationEntry
 import io.nuvia.design.core.TabNavigationEvent
 import io.nuvia.design.core.TabNavigationState
 import io.nuvia.design.core.ThemeMode
@@ -127,6 +128,7 @@ fun EngineTabBar(
     onTabFocus: (String) -> Unit = {},
 ) {
     val requesters = remember(tabs) { tabs.map { FocusRequester() } }
+    val navigationTabs = remember(tabs) { tabs.map { TabNavigationEntry(it.id, it.enabled) } }
     LaunchedEffect(requestInitialFocus, requesters) {
         if (requestInitialFocus) requesters.firstOrNull()?.requestFocus()
     }
@@ -153,6 +155,7 @@ fun EngineTabBar(
                                 navigation,
                                 TabNavigationEvent.Focus(tab.id),
                                 policy,
+                                navigationTabs,
                             )
                             if (next != navigation) onNavigationChange(next)
                             onTabFocus(tab.id)
@@ -163,26 +166,26 @@ fun EngineTabBar(
                             event.type == KeyEventType.KeyUp &&
                             (event.key == Key.Enter || event.key == Key.DirectionCenter)
                         ) {
-                            onNavigationChange(
-                                reduceTabNavigation(
-                                    navigation,
-                                    TabNavigationEvent.Activate(tab.id),
-                                    policy,
-                                ),
+                            val next = reduceTabNavigation(
+                                navigation,
+                                TabNavigationEvent.Activate(tab.id),
+                                policy,
+                                navigationTabs,
                             )
+                            if (next != navigation) onNavigationChange(next)
                             true
                         } else {
                             false
                         }
                     }
                     .clickable(enabled = tab.enabled) {
-                        onNavigationChange(
-                            reduceTabNavigation(
-                                navigation,
-                                TabNavigationEvent.Activate(tab.id),
-                                policy,
-                            ),
+                        val next = reduceTabNavigation(
+                            navigation,
+                            TabNavigationEvent.Activate(tab.id),
+                            policy,
+                            navigationTabs,
                         )
+                        if (next != navigation) onNavigationChange(next)
                     }
                     .focusable(enabled = tab.enabled)
                     .clip(shape)
