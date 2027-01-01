@@ -2,6 +2,7 @@ package io.nuvia.design.ui
 
 import android.os.Build
 import android.view.WindowManager
+import android.view.View
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -63,7 +64,13 @@ fun EngineBackdropMenuDialog(
             decorFitsSystemWindows = false,
         ),
     ) {
-        val window = (view.parent as? DialogWindowProvider)?.window
+        // Walk the complete View parent chain: DialogWindowProvider is not
+        // guaranteed to be the immediate parent of LocalView in every host tree.
+        var dialogParent: View? = view
+        while (dialogParent != null && dialogParent !is DialogWindowProvider) {
+            dialogParent = dialogParent.parent as? View
+        }
+        val window = (dialogParent as? DialogWindowProvider)?.window
         // Hardware acceleration alone is not sufficient: Android can disable
         // cross-window blur globally (common on emulators and low-end devices).
         val crossWindowBlurEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -81,7 +88,7 @@ fun EngineBackdropMenuDialog(
             )
         val resolved = tokens.resolve(hasBackdropRenderer = blurSupported)
         SideEffect {
-            Log.i("NuviaDesignBackdrop", "backdrop_resolution requested=${tokens.backdropMode};effective=${resolved.effectiveBackdropMode};radius_dp=${resolved.effectiveBlurRadiusDp};sdk=${Build.VERSION.SDK_INT};hardware_accelerated=${view.isHardwareAccelerated};cross_window_blur_enabled=$crossWindowBlurEnabled;override=${backdropBlurSupportedOverride ?: "auto"}")
+            Log.i("NuviaDesignBackdrop", "backdrop_resolution requested=${tokens.backdropMode};effective=${resolved.effectiveBackdropMode};radius_dp=${resolved.effectiveBlurRadiusDp};sdk=${Build.VERSION.SDK_INT};hardware_accelerated=${view.isHardwareAccelerated};window_available=${window != null};cross_window_blur_enabled=$crossWindowBlurEnabled;override=${backdropBlurSupportedOverride ?: "auto"}")
             if (window != null) {
                 window.setBackgroundDrawableResource(android.R.color.transparent)
                 window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
