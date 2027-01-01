@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusProperties
@@ -42,6 +43,7 @@ enum class EngineDialogInitialFocus { PRIMARY, SECONDARY }
  * honoured through [focusTokens] (`animationDurationMs = 0`); the dialog
  * itself runs no entrance animation. Colours come from the engine theme.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun EngineDialog(
     title: String,
