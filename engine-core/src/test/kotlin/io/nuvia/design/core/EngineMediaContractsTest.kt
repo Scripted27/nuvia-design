@@ -1,8 +1,9 @@
 package io.nuvia.design.core
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class EngineMediaContractsTest {
 
@@ -10,16 +11,16 @@ class EngineMediaContractsTest {
     fun mediaTokensReducedMotionDisablesAnimationAndScale() {
         val tokens = EngineMediaTokens(reduceMotion = true)
         assertEquals(0, tokens.effectiveAnimationDurationMs)
-        assertEquals(1f, tokens.scaleFor(focused = true, enabled = true), 0f)
+        assertEquals(1f, tokens.scaleFor(focused = true, enabled = true))
         val normal = EngineMediaTokens()
         assertEquals(150, normal.effectiveAnimationDurationMs)
         assertTrue(normal.scaleFor(focused = true, enabled = true) > 1f)
-        assertEquals(1f, normal.scaleFor(focused = true, enabled = false), 0f)
+        assertEquals(1f, normal.scaleFor(focused = true, enabled = false))
     }
 
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     fun aspectRatioRejectsNonPositive() {
-        EngineAspectRatio(16f, 0f)
+        assertFailsWith<IllegalArgumentException> { EngineAspectRatio(16f, 0f) }
     }
 
     @Test
@@ -32,9 +33,9 @@ class EngineMediaContractsTest {
     fun adaptiveHeroHeightScalesAndCaps() {
         // 720p logical 540dp tall, 1080p 1080dp, tall viewport capped.
         assertTrue(adaptiveHeroHeightDp(540f) < 520f)
-        assertEquals(520f, adaptiveHeroHeightDp(1080f), 0f)
-        assertEquals(520f, adaptiveHeroHeightDp(2160f), 0f)
-        assertEquals(220f, adaptiveHeroHeightDp(300f), 0f)
+        assertEquals(520f, adaptiveHeroHeightDp(1080f))
+        assertEquals(520f, adaptiveHeroHeightDp(2160f))
+        assertEquals(220f, adaptiveHeroHeightDp(300f))
     }
 
     @Test
