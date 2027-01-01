@@ -144,9 +144,13 @@ class TvDemoActivity : ComponentActivity() {
                 Log.w(TAG, "image_pipeline_not_ready state=${state.javaClass.simpleName}")
             }
         }
-        val testPlacement = intent.getStringExtra("nuvia.test.tabPlacement")?.let { runCatching { TabBarPlacement.valueOf(it) }.getOrNull() } ?: TabBarPlacement.TOP
+        val requestedTestPlacement = intent.getStringExtra("nuvia.test.tabPlacement")
+        val testPlacement = requestedTestPlacement
+            ?.let { runCatching { TabBarPlacement.valueOf(it) }.getOrNull() }
+            ?: TabBarPlacement.TOP
         val testShowBackdrop = intent.getBooleanExtra("nuvia.test.showBackdrop", false)
         val testForceOpaqueBackdrop = intent.getBooleanExtra("nuvia.test.forceOpaqueBackdrop", false)
+        Log.i(TAG, "test_tab_placement requested=${requestedTestPlacement ?: "default"};effective=${testPlacement.name}")
         setContent { TvDemoScreen(fixtureBitmap, testPlacement, testShowBackdrop, testForceOpaqueBackdrop) }
     }
 
