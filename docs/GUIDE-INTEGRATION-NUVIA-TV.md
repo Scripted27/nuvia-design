@@ -1,6 +1,6 @@
 # Guide d'intégration Nuvia Design — NUV-PIS-001
 
-Destinataires : Amande (interface TV) et l'architecte. État de référence :
+Destinataires : interface cliente (interface TV) et l'architecte. État de référence :
 `fix/standalone-engine-ci` à `b19ebd08007804ae26974611af8cb16e56594d8d`
 (PR #4, brouillon, base PR #3 `6658ddc`). Inventaire complet :
 `docs/API-PUBLIQUES.md`. Exemple compilé avec la démo TV :

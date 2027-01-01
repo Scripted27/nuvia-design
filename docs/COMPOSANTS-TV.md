@@ -45,7 +45,7 @@ WCAG AA 4,5:1) sur le fond réel affiché.
   annoncé en badge) sans prétendre à un vrai flou d'arrière-plan ;
   l'hôte décide persistance et application globale.
 
-## Guide pour Amande (interface TV)
+## Guide pour interface cliente (interface TV)
 
 - Home : `EngineRow` + `EngineCard` (artwork hôte), états ci-dessus pour
   chargement/vide/erreur de chaque rangée.

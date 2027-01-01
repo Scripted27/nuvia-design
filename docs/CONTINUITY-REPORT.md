@@ -121,9 +121,9 @@ Ne jamais fusionner PR #3 sans approbation explicite. Poursuivre par commits cou
 - Benchmark CI SwiftShader : 480 événements D-pad espacés de 300 ms sur 170,9 s ; 1 690 frames, 1 680 janky (99,41 %), p50 93 ms, p90/p95 150 ms, 11 frames de haute latence d'entrée. Percentiles GPU invalides : 1 690 frames dans le bucket sentinelle 4 950 ms. Ce résultat est mauvais et doit rester visible ; il mesure le rendu logiciel de l'émulateur, pas les performances d'une box physique.
 - L'émulateur TV était configuré en 1920×1080, densité 320, soit 960×540 dp. Cela justifie le canevas logique de référence pour ce profil d'affichage, pas une hypothèse sur toutes les télévisions.
 
-### Intégration du rapport Gemini/Lumo — statut des affirmations
+### Intégration du rapport étude externe — statut des affirmations
 
-Le corps du rapport a été lu par Lumo, mais ses 42 groupes de sources repliés n'ont pas été audités individuellement. Les corrections spécifiques d'appareils ci-dessous sont donc conservées comme données de projet transmises par Imad/Lumo, pas comme validation indépendante de chaque service fournisseur.
+Le corps du rapport a été lu par équipe qualité, mais ses 42 groupes de sources repliés n'ont pas été audités individuellement. Les corrections spécifiques d'appareils ci-dessous sont donc conservées comme données de projet transmises par le propriétaire du projet, pas comme validation indépendante de chaque service fournisseur.
 
 - **Intégré :** capacités prouvées/absentes/inconnues, profil immuable, provenance, surcharge manuelle versionnée et diagnostic préalable à la logique TV.
 - **Intégré :** classification distincte Android TV certifié, AOSP non certifié, Fire OS, TV opérateur et UNKNOWN ; aucun classement par simple nom de produit ou présence de Leanback.

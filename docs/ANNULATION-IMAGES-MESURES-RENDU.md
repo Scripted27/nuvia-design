@@ -86,7 +86,7 @@ Lecture : comparer `compositionMs` entre profils à taille égale ; un écart
 ENRICHED/BALANCED sur émulateur signale un coût d'effet à re-mesurer sur
 boîtier réel, pas un verdict.
 
-## Protocole MiBox premium (à exécuter, Noisette appareil)
+## Protocole MiBox premium (à exécuter, couche plateforme appareil)
 
 Sur la tête exacte testée, relever modèle/Android/SHA/conditions, puis :
 profils réduit/équilibré/enrichi, fond hôte réel, focus animation activée

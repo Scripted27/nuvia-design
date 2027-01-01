@@ -6,7 +6,7 @@ Date de contrôle : 31 décembre 2026 (CET). Aucun fichier du dépôt client
 ## Références vérifiées
 
 - Dépôt client : `Scripted27/nuvia`
-- Branche auditée : `test/chatgpt-google-tv-home`
+- Branche auditée : la branche historique d'audit HOME
 - HEAD : `3a72472d0886efa1ad69f440d7cd4281614508a2`
 - `main` client : `a502e69fd2ed491b7570b05f55498d6d8df75f89`
 - PR client #128 : ouverte, draft, non fusionnée, base `integration/prochaine-version`

@@ -4,7 +4,7 @@
 
 Dépôt moteur : Scripted27/nuvia-design.
 Dépôt client audité en lecture seule : Scripted27/nuvia.
-Branche client : test/chatgpt-google-tv-home.
+Branche client : branche historique d'audit HOME.
 SHA exact audité : 8edeb0f5cb2564f9771dc9bc03f003e2f2c7c71a.
 Aucun fichier du dépôt client n'a été modifié.
 

@@ -101,7 +101,7 @@ Gradle du même dépôt.
   `request(key, networkPolicy): PrefetchHandle<Bitmap>` et `close()`.
   `ImageDecodeSizing.kt` ne déclare que des fonctions internes.
 
-## API manquantes pour un client TV complet (attentes Amande)
+## API manquantes pour un client TV complet (attentes interface cliente)
 
 Constat d'inventaire, pas une promesse de livraison :
 

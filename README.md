@@ -1,33 +1,43 @@
 # Nuvia Design Engine
 
-Moteur UI générique, modulaire et réutilisable pour Android mobile et Android TV.
+Moteur d'interface indépendant pour Android et Android TV, développé en Kotlin et Jetpack Compose.
 
-Le dépôt est le produit du moteur, pas une application cliente. Nuvia sera un consommateur de référence, au même titre qu'une application de démonstration indépendante.
+**État : version de développement, intégration composite uniquement.** Aucun artefact Maven ou AAR officiel publié.
 
-## Objectifs V1
+## Modules
 
-- Kotlin comme langage principal.
-- Jetpack Compose pour l'UI Android ; composants Compose for TV et navigation au D-pad sur téléviseur.
-- Tokens, thèmes, composants, typographie, icônes, animations et préférences configurables.
-- Navigation TV par focus : le contenu d'un onglet peut changer dès que son onglet reçoit le focus, sans exiger OK.
-- Préchargement prédictif borné (données, images et état UI), piloté par la mémoire et le contexte.
-- Fonctionnement mesuré sur appareils modestes, avec une cible de validation incluant les box 1,5 Go.
-- Aucune dépendance du moteur vers les écrans, ressources ou règles métier d'une application cliente.
+| Module | Responsabilité |
+| --- | --- |
+| `engine-core` | Contrats Kotlin purs, tokens, capacités, focus, politiques de ressources |
+| `engine-ui` | Composants Compose, thèmes, surfaces, focus TV, cadre média, cycle de vie du rendu |
+| `demo-android` | Application de démonstration autonome mobile |
+| `demo-tv` | Application de démonstration autonome TV et parcours D-pad |
 
-## Documents
+L'application cliente possède ses données, ses services système, ses sources vidéo et ses permissions. Le moteur ne dépend d'aucune application cliente. Les effets visuels ont des replis adaptés aux capacités disponibles.
 
-- [Architecture et frontières](docs/ARCHITECTURE.md)
-- [Décisions d'architecture](docs/adr/0001-kotlin-compose-modular-engine.md)
-- [Feuille de route et critères de validation](docs/ROADMAP.md)
+## Compilation et vérification
 
-## État du projet
+JDK 17, Gradle 9.9.4, SDK Android 37.1 (minSdk 24 pour le moteur UI). Se référer au [workflow CI](.github/workflows/engine-core.yml) pour la configuration complète.
 
-Le dépôt démarre par la définition des contrats et des frontières. Le premier incrément est documentaire et architectural ; le code des modules sera ajouté après validation des contrats et de la matrice de compatibilité. Aucun écran Nuvia ne doit être copié dans ce dépôt.
+```sh
+python3 tools/test-engine-independence.py
+python3 tools/check-engine-independence.py --root .
+gradle --no-daemon :engine-core:test :engine-ui:test :demo-android:assembleDebug :demo-tv:assembleDebug
+```
 
-## Règles de contribution
+La CI comprend des preuves de compilation et des parcours sur émulateurs Android et Android TV. Ces résultats ne prouvent pas les performances sur un téléviseur physique.
 
-- Travail sur branches et pull requests ; pas de commit direct sur main.
-- Une PR = un incrément cohérent et vérifiable.
-- Pas de fusion sans CI verte et revue.
-- Les versions d'outils et de bibliothèques doivent être épinglées et justifiées par une matrice de compatibilité vérifiée.
-- Toute optimisation mémoire/performance doit être mesurée en build Release sur des cibles représentatives.
+## Intégration cliente
+
+Utiliser un build composite Gradle, avec les deux dépôts à des révisions exactes. Ne pas copier le moteur dans le client.
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [API publiques](docs/API-PUBLIQUES.md)
+- [Guide d'intégration UI](docs/INTEGRATION-UI.md)
+- [Guide du client Nuvia TV](docs/GUIDE-INTEGRATION-NUVIA-TV.md)
+- [Distribution](docs/DISTRIBUTION.md) et [feuille de route](docs/ROADMAP.md)
+- [Qualification de l'intégration](docs/QUALIFICATION-INTEGRATION.md)
+
+## Contribution
+
+Une branche et une PR par incrément cohérent, revue et tests sur SHA exact avant fusion. Les mesures de performance précisent l'appareil, le build et les conditions. La licence de distribution reste à confirmer par le propriétaire du projet ; aucune publication n'est implicite.

@@ -5,7 +5,7 @@ Le moteur fournit le cadre, le focus, les tokens et la présentation des
 dépendance Media3, aucune connaissance de source TV, de chaîne,
 d'application ou de mise à jour dans le moteur.
 
-## Imports (Amande)
+## Imports (interface cliente)
 
 ```kotlin
 import io.nuvia.design.core.EngineAspectRatio
@@ -65,7 +65,7 @@ L'hôte mappe ses callbacks (préparation, lecture, pause, erreur) sur ces
 états ; le moteur affiche progression, badge pause ou message, sans
 capturer le focus. `stateMessage` remplace le libellé par défaut.
 
-## Focus et surfaces (frontière Noisette)
+## Focus et surfaces (frontière couche plateforme)
 
 - Le cadre est un seul arrêt D-pad quand `focusable = true` : échelle +
   contour depuis `EngineMediaTokens`, Entrée/centre active une fois par
@@ -80,7 +80,7 @@ capturer le focus. `stateMessage` remplace le libellé par défaut.
   dessinent au-dessus, sauf surfaces protégées dont la plateforme décide.
 - Surfaces protégées : le moteur ne capture, ne copie et ne contourne
   rien ; HDCP/DRM restent entièrement côté plateforme/hôte.
-- TIF / TvView / sources TV : côté plateforme (Noisette). Le moteur ne
+- TIF / TvView / sources TV : côté plateforme (couche plateforme). Le moteur ne
   reçoit qu'une `View` hôte et un état générique ; aucun code source TV
   dans le moteur.
 
@@ -106,7 +106,7 @@ de présentation à confirmer par mesures appareil réel.
 
 ## Protocole de validation graphique MiBox (préparé, non exécuté)
 
-Coordination Pistache (moteur) / Noisette (plateforme, surfaces) / Lumo
+Coordination moteur UI (moteur) / couche plateforme (plateforme, surfaces) / équipe qualité
 (qualité, mesures). Aucune validation physique revendiquée sans mesures.
 
 1. Prise MiBox selon besoin : annonce aux trois autres, accusés, une

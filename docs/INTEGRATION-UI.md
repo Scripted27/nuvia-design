@@ -1,6 +1,6 @@
 # Intégration interface TV — signatures exactes (NUV-PIS-003)
 
-Pour Amande (interface TV). Signatures copiées des sources à la tête de
+Pour les applications clientes TV. Signatures copiées des sources à la tête de
 cette PR ; exemple compilable : `demo-tv/.../DialogIntegrationExample.kt`
 et `TvComponentsPreview.kt`, compilés en CI avec la démo.
 

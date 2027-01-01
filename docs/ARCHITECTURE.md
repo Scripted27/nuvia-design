@@ -167,7 +167,7 @@ La classification de plateforme distingue `ANDROID_TV_CERTIFIED`, `AOSP_NON_CERT
 
 ### 11.2 Compatibilité TV et preuves propres aux appareils
 
-Les profils de référence transmis par Imad/Lumo sont des données de projet à conserver, sans extrapolation vers d'autres références :
+Les profils de référence transmis par le propriétaire du projet sont des données de projet à conserver, sans extrapolation vers d'autres références :
 - TDSystems K58DLJ12US : Realtek, Android 9 AOSP non certifié, lanceur Zeasn ; fonctions live pilotées par les services Realtek HDMI/AV/TNT/analogique. Les paquets MediaTek, Homwee, Changhong, dangni et dundas cités pour d'autres téléviseurs ne sont pas des dépendances de ce profil.
 - Xiaomi TV Box S, 3e génération : Android 14 / Google TV. Le problème observé concerne la touche HOME : le lanceur Google conserve la priorité même lorsque Nuvia détient le rôle HOME. Le rôle HOME ne constitue donc pas une preuve de réception effective de la touche HOME. Aucune désactivation de composants système n'est une solution acceptable.
 - Fire TV : modèle et version Fire OS non établis. Compatibilité et interception HOME restent `UNKNOWN` ; aucune promesse ne doit être faite avant identification et test.
