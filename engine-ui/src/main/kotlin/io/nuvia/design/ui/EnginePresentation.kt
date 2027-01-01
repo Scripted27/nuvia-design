@@ -5,8 +5,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -33,8 +35,8 @@ fun EngineTabPresentationSurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     BoxWithConstraints(modifier) {
-        val width = if (tokens.widthDp > 0f) Modifier.widthIn(max = tokens.widthDp.dp) else Modifier
-        val height = if (tokens.heightDp > 0f) Modifier.heightIn(max = tokens.heightDp.dp) else Modifier
+        val width = if (tokens.widthDp > 0f) Modifier.width(tokens.widthDp.dp) else Modifier
+        val height = if (tokens.heightDp > 0f) Modifier.height(tokens.heightDp.dp) else Modifier
         val alignment = when (tokens.placement) {
             TabBarPlacement.TOP -> Alignment.TopCenter
             TabBarPlacement.BOTTOM -> Alignment.BottomCenter
@@ -77,8 +79,8 @@ fun EngineMenuPresentationSurface(
         Box(
             Modifier.align(alignment)
                 .offset(tokens.offsetXDp.dp, tokens.offsetYDp.dp)
-                .widthIn(max = tokens.widthDp.dp)
-                .then(if (tokens.heightDp > 0f) Modifier.heightIn(max = tokens.heightDp.dp) else Modifier)
+                .width(tokens.widthDp.dp)
+                .then(if (tokens.heightDp > 0f) Modifier.height(tokens.heightDp.dp) else Modifier)
                 .clip(RoundedCornerShape(tokens.cornerRadiusDp.dp)),
         ) {
             if (resolved.effectiveBackdropMode == MenuBackdropMode.BLURRED_PREVIEW) {
