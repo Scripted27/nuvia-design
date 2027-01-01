@@ -188,6 +188,7 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?, initialPlacement: TabBarPlaceme
     val focusedItemIds = remember { mutableStateMapOf<String, String>() }
     val itemFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     val selectedTabFocusRequester = remember { FocusRequester() }
+    var pendingEndRailContentFocus by remember { mutableStateOf(false) }
     val focusScope = rememberCoroutineScope()
     val itemsByTab = remember(tabs) {
         tabs.associate { tab ->
@@ -245,6 +246,23 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?, initialPlacement: TabBarPlaceme
                 "viewport_restored tab=${selected.id};item=none;" +
                     "index=${snapshot.firstVisibleItemIndex};offset=${snapshot.firstVisibleItemScrollOffsetPx}",
             )
+        }
+    }
+
+    LaunchedEffect(pendingEndRailContentFocus, selected.id) {
+        if (pendingEndRailContentFocus) {
+            val listState = listStates.getValue(selected.id)
+            listState.scrollToItem(0)
+            withFrameNanos { }
+            val itemId = "${selected.id}-item-1"
+            val requester = itemFocusRequesters[itemId]
+            val accepted = requester?.requestFocus() ?: false
+            Log.i(
+                TAG,
+                "vertical_rail_content_focus_request placement=END;item=$itemId;" +
+                    "registered=${requester != null};accepted=$accepted",
+            )
+            pendingEndRailContentFocus = false
         }
     }
 
@@ -607,10 +625,11 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?, initialPlacement: TabBarPlaceme
                                 event.type == KeyEventType.KeyDown &&
                                 event.key == Key.DirectionLeft
                             ) {
-                                val itemId = "${selected.id}-item-1"
-                                val accepted = itemFocusRequesters[itemId]?.requestFocus() ?: false
-                                Log.i(TAG, "vertical_rail_content_focus_request placement=END;item=$itemId;accepted=$accepted")
-                                accepted
+                                // Defer the hand-off until after key dispatch. The first
+                                // LazyColumn item must be attached to the focus tree before
+                                // its FocusRequester can accept the request.
+                                pendingEndRailContentFocus = true
+                                true
                             } else {
                                 false
                             }
