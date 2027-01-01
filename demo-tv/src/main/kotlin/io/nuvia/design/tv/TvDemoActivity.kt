@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.Button
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -61,6 +62,11 @@ import io.nuvia.design.core.PrefetchState
 import io.nuvia.design.core.EffectFallback
 import io.nuvia.design.core.IconTokens
 import io.nuvia.design.core.MenuTokens
+import io.nuvia.design.core.MenuBackdropMode
+import io.nuvia.design.core.MenuPlacement
+import io.nuvia.design.core.MenuPresentationTokens
+import io.nuvia.design.core.TabBarPlacement
+import io.nuvia.design.core.TabPresentationTokens
 import io.nuvia.design.core.RenderCapabilities
 import io.nuvia.design.core.SurfaceEffectSpec
 import io.nuvia.design.core.TabFocusPolicy
@@ -71,6 +77,9 @@ import io.nuvia.design.core.ThemeMode
 import io.nuvia.design.core.TypographyCustomizationTokens
 import io.nuvia.design.core.resolve
 import io.nuvia.design.ui.EnginePanel
+import io.nuvia.design.ui.EngineBackdropMenuDialog
+import io.nuvia.design.ui.EngineMenuContrastText
+import io.nuvia.design.ui.EngineTabPresentationSurface
 import io.nuvia.design.ui.EngineTab
 import io.nuvia.design.ui.EngineTabBar
 import io.nuvia.design.ui.EngineTabBarDefaults
@@ -154,6 +163,7 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?) {
         mutableStateOf(TabNavigationState(selectedTabId = "home"))
     }
     var tabBarHasFocus by remember { mutableStateOf(false) }
+    var showBackdropMenu by remember { mutableStateOf(false) }
     val selected = tabs.firstOrNull { it.id == navigation.selectedTabId } ?: tabs.first()
     val listStates = remember {
         tabs.associate { it.id to LazyListState() }
@@ -321,7 +331,18 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?) {
                     },
                 )
 
-                EngineTabBar(
+                EngineTabPresentationSurface(
+                    tokens = TabPresentationTokens(
+                        placement = TabBarPlacement.TOP,
+                        backgroundArgb = 0xE6142238L,
+                        backgroundOpacity = 0.94f,
+                        cornerRadiusDp = 18f,
+                        borderArgb = 0xFF40536BL,
+                        borderWidthDp = 1f,
+                    ),
+                    modifier = Modifier.fillMaxWidth().height(68.dp),
+                ) {
+                    EngineTabBar(
                     tabs = tabs,
                     navigation = navigation,
                     onNavigationChange = { next ->
@@ -351,7 +372,8 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?) {
                         tabBarHasFocus = true
                         Log.i(TAG, "focused_tab=$id;selected_tab=$id")
                     },
-                )
+                    )
+                }
 
                 Row(
                     Modifier.fillMaxWidth().weight(1f),
@@ -517,6 +539,45 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?) {
                         Text("Thème : " + tokens.themeMode, color = Color.White, fontSize = 17.sp)
                         Text("Flou demandé : 22 dp / opacité : 0,88", color = Muted, fontSize = 16.sp)
                         Text("Fallback actif : " + effects.usedFallback, color = Accent, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Button(onClick = { showBackdropMenu = true }) {
+                            Text("Ouvrir le menu système flouté")
+                        }
+                        EngineBackdropMenuDialog(
+                            visible = showBackdropMenu,
+                            tokens = MenuPresentationTokens(
+                                placement = MenuPlacement.FLOATING,
+                                backdropMode = MenuBackdropMode.BLURRED_PREVIEW,
+                                surfaceArgb = 0xEE142238L,
+                                surfaceOpacity = 0.88f,
+                                blurRadiusDp = 22f,
+                                widthDp = 460f,
+                                cornerRadiusDp = 24f,
+                                borderArgb = 0xFF78D7C2L,
+                            ),
+                            onDismissRequest = { showBackdropMenu = false },
+                        ) {
+                            Column(
+                                Modifier.padding(28.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                EngineMenuContrastText(
+                                    text = "MENU FLOU NATIF — FENÊTRE ARRIÈRE",
+                                    finalOpaqueBackgroundArgb = 0xFF142238L,
+                                    requestedTextArgb = 0xFFFFFFFFL,
+                                    fontSizeSp = 20f,
+                                    fontWeight = 700,
+                                )
+                                EngineMenuContrastText(
+                                    text = "Le flou porte sur le contenu derrière cette fenêtre. Les contrôles restent nets.",
+                                    finalOpaqueBackgroundArgb = 0xFF142238L,
+                                    requestedTextArgb = 0xFFB2C0D2L,
+                                    fontSizeSp = 16f,
+                                )
+                                Button(onClick = { showBackdropMenu = false }) {
+                                    Text("Fermer")
+                                }
+                            }
+                        }
                         Spacer(Modifier.height(6.dp))
                         Text("Mémoire viewport LRU : ${viewportMemory.size()}/${tabs.size} onglets", color = Accent, fontSize = 15.sp)
                         Text("API Android TV indépendante de Nuvia TV", color = Muted, fontSize = 15.sp)

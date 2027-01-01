@@ -50,6 +50,9 @@ import io.nuvia.design.core.TabNavigationState
 import io.nuvia.design.core.ThemeMode
 import io.nuvia.design.core.resolve
 import io.nuvia.design.ui.EnginePanel
+import io.nuvia.design.core.TabBarPlacement
+import io.nuvia.design.core.TabPresentationTokens
+import io.nuvia.design.ui.EngineTabPresentationSurface
 import io.nuvia.design.ui.EngineTab
 import io.nuvia.design.ui.EngineTabBar
 import io.nuvia.design.ui.EngineTheme
@@ -136,13 +139,23 @@ private fun EngineDemoApp() {
                     }
                 }
                 Spacer(Modifier.height(26.dp))
-                EngineTabBar(
+                EngineTabPresentationSurface(
+                    tokens = TabPresentationTokens(
+                        placement = TabBarPlacement.TOP,
+                        backgroundArgb = 0xE6121D30L,
+                        backgroundOpacity = 0.94f,
+                        cornerRadiusDp = 18f,
+                    ),
+                    modifier = Modifier.fillMaxWidth().height(64.dp),
+                ) {
+                    EngineTabBar(
                     tabs = tabs,
                     navigation = navigation,
                     onNavigationChange = { navigation = it },
                     policy = TabFocusPolicy.FOCUS_SELECT,
                     modifier = Modifier.fillMaxWidth(),
-                )
+                    )
+                }
                 Spacer(Modifier.height(24.dp))
                 Row(
                     Modifier.weight(1f).fillMaxWidth(),
