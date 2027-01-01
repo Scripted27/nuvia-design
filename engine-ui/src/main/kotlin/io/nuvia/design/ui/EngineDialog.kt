@@ -16,6 +16,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -74,6 +76,9 @@ fun EngineDialog(
         val shape = RoundedCornerShape(focusTokens.cornerRadiusDp.dp)
         Column(
             modifier = modifier
+                // D-pad focus search must never leave the dialog window.
+                .focusProperties { exit = { FocusRequester.Cancel } }
+                .focusGroup()
                 .widthIn(min = 320.dp, max = 640.dp)
                 .fillMaxWidth(0.9f)
                 .clip(shape)

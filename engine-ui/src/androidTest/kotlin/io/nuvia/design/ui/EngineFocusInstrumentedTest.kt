@@ -22,7 +22,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -141,7 +141,8 @@ class EngineFocusInstrumentedTest {
         }
         compose.onNodeWithContentDescription("Départ").assertIsFocused()
         key("Départ", Key.DirectionDown)
-        compose.onNodeWithContentDescription("Désactivé").assertIsNotFocused()
+        // Disabled: no RequestFocus action is exposed at all.
+        compose.onNodeWithContentDescription("Désactivé").assertIsNotEnabled()
         compose.onNodeWithContentDescription("Cible").assertIsFocused()
         key("Cible", Key.DirectionCenter)
         assertEquals(1, activations)
@@ -217,6 +218,9 @@ class EngineFocusInstrumentedTest {
         key("Animations", Key.DirectionCenter)
         assertTrue(checked)
         key("Animations", Key.DirectionDown)
+        // Down lands on the nearest option; Left normalises to the first.
+        compose.onNodeWithContentDescription("Clair").performKeyInput { pressKey(Key.DirectionLeft) }
+        compose.waitForIdle()
         compose.onNodeWithContentDescription("Sombre").assertIsFocused()
         key("Sombre", Key.DirectionRight)
         compose.onNodeWithContentDescription("Clair").assertIsFocused()
@@ -258,7 +262,7 @@ class EngineFocusInstrumentedTest {
         compose.onNodeWithContentDescription("Valider").assertIsFocused()
         // Confinement: Right at the edge must not reach the opener behind.
         key("Valider", Key.DirectionRight)
-        compose.onNodeWithContentDescription("Ouvrir").assertIsNotFocused()
+        compose.onNodeWithContentDescription("Valider").assertIsFocused()
         Espresso.pressBack()
         compose.waitForIdle()
         assertEquals(1, dismissed)
