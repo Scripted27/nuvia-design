@@ -144,7 +144,16 @@ private fun EngineDemoApp() {
                 .padding(horizontal = 42.dp, vertical = 30.dp)
         ) {
             val panelWidth = (maxWidth * 0.39f).coerceAtMost(tokens.menus.widthDp.dp)
-            Column(Modifier.fillMaxSize()) {
+            val verticalRail = tabPresentation.placement == TabBarPlacement.START || tabPresentation.placement == TabBarPlacement.END
+            Column(
+                Modifier.fillMaxSize().then(
+                    when (tabPresentation.placement) {
+                        TabBarPlacement.START -> Modifier.padding(start = 144.dp)
+                        TabBarPlacement.END -> Modifier.padding(end = 144.dp)
+                        else -> Modifier
+                    },
+                ),
+            ) {
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -163,17 +172,20 @@ private fun EngineDemoApp() {
                     }
                 }
                 Spacer(Modifier.height(26.dp))
-                EngineTabPresentationSurface(
-                    tokens = tabPresentation,
-                    modifier = Modifier.fillMaxWidth().height(64.dp),
-                ) {
-                    EngineTabBar(
-                    tabs = tabs,
-                    navigation = navigation,
-                    onNavigationChange = { navigation = it },
-                    policy = TabFocusPolicy.FOCUS_SELECT,
-                    modifier = Modifier.fillMaxWidth(),
-                    )
+                if (!verticalRail) {
+                    EngineTabPresentationSurface(
+                        tokens = tabPresentation,
+                        modifier = Modifier.fillMaxWidth().height(64.dp),
+                    ) {
+                        EngineTabBar(
+                        tabs = tabs,
+                        navigation = navigation,
+                        onNavigationChange = { navigation = it },
+                        policy = TabFocusPolicy.FOCUS_SELECT,
+                        modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+    
                 }
                 Spacer(Modifier.height(24.dp))
                 Row(
@@ -268,6 +280,17 @@ private fun EngineDemoApp() {
                     "Kotlin pur pour les contrats • Compose partagé • démo indépendante • aucun code Nuvia importé",
                     color = Muted,
                 )
+            }
+            if (verticalRail) {
+                EngineTabPresentationSurface(tokens = tabPresentation, modifier = Modifier.fillMaxSize()) {
+                    EngineTabBar(
+                        tabs = tabs,
+                        navigation = navigation,
+                        onNavigationChange = { navigation = it },
+                        policy = TabFocusPolicy.FOCUS_SELECT,
+                        modifier = Modifier.width(140.dp).fillMaxHeight(),
+                    )
+                }
             }
         }
     }
