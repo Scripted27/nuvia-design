@@ -349,8 +349,14 @@ for pos in ("START","END"):
 # Native API 36 blur and an explicitly unavailable renderer exercise the opaque fallback.
 for mode,force in (("native",False),("fallback",True)):
     adb("logcat","-c"); launch([("nuvia.test.showBackdrop",True),("nuvia.test.forceOpaqueBackdrop",force)])
-    time.sleep(1)
-    log=adb("logcat","-d","-s","NuviaDesignBackdrop:I","*:S").stdout
+    log=""
+    # Dialog composition/window attachment may lag the activity launch on the
+    # software-rendered TV AVD. Wait for its actual resolution trace.
+    for _ in range(40):
+        log=adb("logcat","-d","-s","NuviaDesignBackdrop:I","*:S").stdout
+        if "backdrop_resolution" in log:
+            break
+        time.sleep(.25)
     Path(f"artifacts/tv-backdrop-{mode}-logcat.txt").write_text(log)
     capability=re.search(r"cross_window_blur_enabled=(true|false)",log)
     window_available=re.search(r"window_available=(true|false)",log)
@@ -376,5 +382,32 @@ for mode,force in (("native",False),("fallback",True)):
     Path(f"artifacts/tv-backdrop-{mode}-proof.txt").write_text(
         f"api=36\nrequested=BLURRED_PREVIEW\nwindow_available={window_available.group(1)}\nhardware_accelerated={hardware_accelerated.group(1)}\ncross_window_blur_enabled={capability.group(1)}\nnative_blur_capable={native_available}\n{expected}\nradius_dp={radius_dp}\nforced_unavailable={force}\n"
     )
-print("START/END geometry, vertical D-pad, viewport restore and backdrop resolution probes passed.")
+
+# Leave the TV demo in the exact D-pad state expected by the sustained
+# benchmark. The backdrop probe deliberately restarts the activity with a
+# dialog open; restore TOP, focus Library row 13, and prove that state first.
+adb("logcat","-c")
+launch([])
+baseline_ready=False
+baseline_log=""
+for _ in range(40):
+    baseline_log=adb("logcat","-d","-s","NuviaDesignTvDemo:I","*:S").stdout
+    if (
+        "test_tab_placement requested=default;effective=TOP" in baseline_log and
+        "focused_tab=home;selected_tab=home" in baseline_log
+    ):
+        baseline_ready=True
+        break
+    time.sleep(.25)
+if not baseline_ready:
+    Path("artifacts/tv-benchmark-focus-start-logcat.txt").write_text(baseline_log)
+    raise SystemExit("TV demo did not return to default TOP placement with Home tab focused.")
+adb("shell","input","keyevent","22"); time.sleep(.5)
+for _ in range(13):
+    adb("shell","input","keyevent","20"); time.sleep(.25)
+baseline_log=adb("logcat","-d","-s","NuviaDesignTvDemo:I","*:S").stdout
+Path("artifacts/tv-benchmark-focus-start-logcat.txt").write_text(baseline_log)
+if "viewport_focus tab=library;item=library-item-13;row=12" not in baseline_log:
+    raise SystemExit("TV demo did not leave focus on Library row 13 for the sustained benchmark.")
+print("START/END geometry, vertical D-pad, viewport restore, backdrop capability and benchmark hand-off probes passed.")
 PY
