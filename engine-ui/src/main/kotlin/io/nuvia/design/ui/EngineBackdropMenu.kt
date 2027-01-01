@@ -64,10 +64,24 @@ fun EngineBackdropMenuDialog(
         ),
     ) {
         val window = (view.parent as? DialogWindowProvider)?.window
-        val blurSupported = backdropBlurSupportedOverride ?: (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && window != null && view.isHardwareAccelerated)
+        // Hardware acceleration alone is not sufficient: Android can disable
+        // cross-window blur globally (common on emulators and low-end devices).
+        val crossWindowBlurEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching {
+                view.context.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled == true
+            }.getOrDefault(false)
+        } else {
+            false
+        }
+        val blurSupported = backdropBlurSupportedOverride ?: (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                window != null &&
+                view.isHardwareAccelerated &&
+                crossWindowBlurEnabled
+            )
         val resolved = tokens.resolve(hasBackdropRenderer = blurSupported)
         SideEffect {
-            Log.i("NuviaDesignBackdrop", "backdrop_resolution requested=${tokens.backdropMode};effective=${resolved.effectiveBackdropMode};radius_dp=${resolved.effectiveBlurRadiusDp};sdk=${Build.VERSION.SDK_INT};hardware_accelerated=${view.isHardwareAccelerated};override=${backdropBlurSupportedOverride ?: "auto"}")
+            Log.i("NuviaDesignBackdrop", "backdrop_resolution requested=${tokens.backdropMode};effective=${resolved.effectiveBackdropMode};radius_dp=${resolved.effectiveBlurRadiusDp};sdk=${Build.VERSION.SDK_INT};hardware_accelerated=${view.isHardwareAccelerated};cross_window_blur_enabled=$crossWindowBlurEnabled;override=${backdropBlurSupportedOverride ?: "auto"}")
             if (window != null) {
                 window.setBackgroundDrawableResource(android.R.color.transparent)
                 window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
