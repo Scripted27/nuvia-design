@@ -28,13 +28,107 @@ sealed interface PrefetchLoadResult<out V> {
     data object Offline : PrefetchLoadResult<Nothing>
 }
 
-/** Cooperative cancellation signal; loaders should check it around blocking/work units. */
-class PrefetchCancellation internal constructor() {
+/**
+ * Cooperative cancellation signal; loaders should check it around blocking/work units.
+ *
+ * Hosts may create their own token for direct loads (for example
+ * `AndroidImagePipeline.loadUncached`) and cancel it from any thread.
+ * Listeners registered with [onCancel] run exactly once, on the cancelling
+ * thread, so adapters can interrupt blocking network/file work (disconnect,
+ * close stream) instead of waiting for the next cooperative check. A
+ * listener registered after cancellation runs immediately.
+ */
+class PrefetchCancellation {
     private val cancelled = AtomicBoolean(false)
+    private val listeners = mutableListOf<() -> Unit>()
     val isCancelled: Boolean get() = cancelled.get()
-    internal fun cancel(): Boolean = cancelled.compareAndSet(false, true)
+
+    /** Registers [listener]; returns false when already cancelled (listener ran immediately). */
+    fun onCancel(listener: () -> Unit): Boolean {
+        synchronized(listeners) {
+            if (!cancelled.get()) {
+                listeners += listener
+                return true
+            }
+        }
+        runCatching { listener() }
+        return false
+    }
+
+    /** Cancels once; returns true only for the call that performed the cancellation. */
+    fun cancel(): Boolean {
+        if (!cancelled.compareAndSet(false, true)) return false
+        val toRun = synchronized(listeners) {
+            val copy = listeners.toList()
+            listeners.clear()
+            copy
+        }
+        toRun.forEach { runCatching { it() } }
+        return true
+    }
+
     fun throwIfCancelled() {
         if (isCancelled) throw PrefetchCancelledException()
+    }
+}
+
+/** Observable counters; every published terminal state is counted exactly once. */
+data class PrefetchCounters(
+    val started: Long = 0,
+    val cacheHits: Long = 0,
+    val completedReady: Long = 0,
+    val completedEmpty: Long = 0,
+    val completedOffline: Long = 0,
+    val failed: Long = 0,
+    val cancelled: Long = 0,
+) {
+    val terminated: Long
+        get() = completedReady + completedEmpty + completedOffline + failed + cancelled
+}
+
+/**
+ * Screen-scoped cancellation: track every handle a screen/grid/row requests,
+ * then [cancelAll] (or [close]) when it leaves composition. Cancelling a
+ * handle whose key is shared with another consumer cancels the shared load,
+ * matching the coordinator's deduplication contract; re-requesting the key
+ * afterwards starts a fresh load and no stale result can enter the cache.
+ */
+class PrefetchScope : Closeable {
+    private val lock = Any()
+    private val handles = mutableSetOf<PrefetchHandle<*>>()
+    private var closed = false
+
+    fun <V : Any> track(handle: PrefetchHandle<V>): PrefetchHandle<V> {
+        val cancelNow = synchronized(lock) {
+            if (closed) true else {
+                handles += handle
+                false
+            }
+        }
+        if (cancelNow) {
+            handle.cancel()
+        } else {
+            handle.completion.whenComplete { _, _ -> synchronized(lock) { handles -= handle } }
+        }
+        return handle
+    }
+
+    fun activeCount(): Int = synchronized(lock) { handles.size }
+
+    /** Cancels every tracked in-flight handle; returns how many were tracked. */
+    fun cancelAll(): Int {
+        val snapshot = synchronized(lock) {
+            val copy = handles.toList()
+            handles.clear()
+            copy
+        }
+        snapshot.forEach { it.cancel() }
+        return snapshot.size
+    }
+
+    override fun close() {
+        synchronized(lock) { closed = true }
+        cancelAll()
     }
 }
 
