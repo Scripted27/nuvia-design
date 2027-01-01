@@ -102,11 +102,11 @@ Ce lot est une exigence de conception à livrer, pas une simple piste. Il s'ajou
 ### Lot A — Profil appareil et choix utilisateur (premier incrément code)
 
 - [x] Dans `engine-core`, contrats Kotlin purs initiaux : `PhysicalDeviceKind`, `PhysicalDeviceSelection` (AUTOMATIC/BOX_OR_HDMI_STICK/TELEVISION/OPERATOR_STB/PROJECTOR), `PhysicalDeviceDetection`, classification de plateforme, provenance et portée, profil immuable/versionné. L'état détecté exact reste UNKNOWN sans preuve fournisseur ou essai physique.
-- [ ] Compléter la persistance hôte de la sélection au premier lancement et son édition dans les réglages, sans migration destructive. La détection écran/EDID/Leanback/paquet/TV input ne sert qu'à la présélection ; le mode AUTOMATIC ne doit pas convertir un indice en type exact.
+- [x] Persistance hôte du choix premier lancement/réglages dans les deux démos, format versionné et schéma inconnu conservé ; preuves API35/API36 de trois révisions et préservation de fixtures bibliothèque/historique. La migration des données réelles de l'application finale reste non prouvée. Le mode AUTOMATIC ne convertit pas un indice en type exact.
 - [x] Tests JVM initiaux : UNKNOWN ne choisit aucun type ; les indices package/API ne prouvent pas la famille physique ; choix utilisateur versionné séparément ; effacement du choix revient à la détection sans la détruire.
 - [x] Tests JVM complémentaires : expiration d'un choix explicite sans effacer la preuve détectée ; changement/effacement de sélection sans perte de plateforme ni de capacités détectées.
-- [ ] Tests de matrice UI PROVEN/ABSENT/UNKNOWN selon pertinence sémantique.
-- [ ] Profils fixtures : TDSystems K58DLJ12US (Realtek / Android 9 AOSP non certifié / Zeasn), Xiaomi TV Box S 3e gen (Android 14 / Google TV), projecteur générique sans capacités supposées, Fire TV non identifiée.
+- [x] Contrat Kotlin et tests de matrice UI PROVEN/ABSENT/UNKNOWN selon pertinence sémantique, expiration, masquage Live BOX/UNKNOWN et source utilisable validée (CI du commit à confirmer).
+- [x] Profils fixtures synthétiques JVM : TDSystems K58DLJ12US (Realtek / Android 9 AOSP non certifié / Zeasn), Xiaomi TV Box S 3e gen (Android 14 / Google TV), projecteur générique sans capacités supposées, Fire TV non identifiée. Aucune preuve physique (CI du commit à confirmer).
 
 ### Lot B — Diagnostic et bootstrap
 
@@ -176,3 +176,4 @@ Ce lot est une exigence de conception à livrer, pas une simple piste. Il s'ajou
 - [ ] Réglages continus flou/transparence, fallback opaque explicite lorsque le flou n'est pas réellement disponible.
 - [ ] Budgets de performance mesurés par appareil et renderer : startup, PSS/RSS, jank/frame time, latence D-pad, préchargement/cache et décodage. Séparer SwiftShader des appareils physiques.
 - [ ] APK universel complet mesuré contre la cible d'environ 4 Mo ; les artefacts actuels sont des démos et ne prouvent pas encore cette cible de distribution.
+

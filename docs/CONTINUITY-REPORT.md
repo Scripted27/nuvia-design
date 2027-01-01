@@ -312,3 +312,20 @@ PR #3 reste draft/non fusionnée. Main demeure `812255faeb2f6c3832fbbb051b122ea5
 - Artefacts d'échec : push `18400929407` (27,026320 Mo ; SHA-256 `a070586cb5ea1ee508091a6e2ff9b3e0c77520ea8c139d3360f2811db450cd40`, ZIP téléchargé et empreinte vérifiée), PR `18401581937` (27,024559 Mo ; SHA-256 `cc02097a00802573e59d2964f9d299882ebd0795b0e7312c9151ec14891b4877`).
 - La hiérarchie TV d'échec confirme que le panneau inférieur est coupé : en 1920×1080, seule son entête CONTRATS MOTEUR est visible au voisinage de y=944–992. Le bouton de choix n'est pas présent dans la zone accessible. Correctif : placer l'action du profil physique dans l'en-tête visible de l'onglet Réglages sur TV, sans changer le placement mobile ni le probe.
 - Aucun test retiré/affaibli ; aucune modification des seuils. Attente du double résultat du SHA correctif avant de poursuivre.
+
+### Jalon de persistance hôte validé — SHA 433ee39
+
+- HEAD de code `433ee39de1ce1e78d404f0611d99569f1d564130` ; push `53140022421` job `164555427793` et pull_request `53140026092` job `164555438273` SUCCESS, étapes 1–13 vérifiées une par une.
+- Artefacts téléchargés, empreintes vérifiées : push `18401758263` (30,273157 Mo, SHA-256 `9da68646e56178c4c5874a5eead0801162c7a4819a862ef5893002dcb4bc1366`) ; PR `18402572631` (30,352893 Mo, SHA-256 `150f9112b752fe202e141594c99251de9c93d8a1a4ec298050f364b73475084f`).
+- Les quatre fichiers preuves mobile/TV (deux événements) contiennent : BOX confirmé au premier lancement, redémarrage, PROJECTOR dans réglages, redémarrage, AUTOMATIC dans réglages, redémarrage, révisions 1/2/3, AUTOMATIC effectif UNKNOWN, fixtures bibliothèque et historique préservées. Les probes ont utilisé des taps UI automatisés, pas un parcours D-pad de ce dialogue ; smoke D-pad historique vert séparément.
+- APK TV release de démo non signé : 1,317099 Mo, SHA-256 push `fc722947043a99ad54dde854662c16f4680b0bedc3c7ed676350b835238165fc`, PR `36c70a3ea82c254660c73b8afdb1fda01de716ddd3c456256b0b3d27f672b8a0`. Pas l'APK universel final.
+- Startup post-onboarding à froid du processus : mobile push 1 449 ms / PR 1 121 ms ; TV push 2 075,75 ms / PR 2 076,87 ms. Comparabilité limitée avec avant onboarding. PSS mobile push/PR 78 464/78 533 KB, RSS 200 608/200 380 KB ; TV PSS 92 969/92 937 KB, RSS 183 220/183 264 KB, SwapPss 441/442 KB. Émulateurs uniquement.
+- Indépendance : engine-core 28 sources, engine-ui 17, demo-android 3, demo-tv 5 ; 0 finding.
+- Benchmark SwiftShader : push 480 événements/166,9 s, 1 790 frames, 1 746 janky (97,54 %), p50/p90/p95 73/105/133 ms, haute latence 64 frames ; PR 480/162,2 s, 2 043 frames, 1 967 janky (96,28 %), p50/p90/p95 65/105/125 ms, haute latence 120 frames. Percentiles GPU invalides. Ces résultats restent très mauvais, sans verdict sur matériel réel.
+- L'audit ultérieur des deux ZIP du SHA `7cfc71e` a confirmé 0 finding, APK TV démo 1,317099 Mo, benchmark push 98,23 % janky (1 723/1 754), PR 98,28 % (1 714/1 744), p95 150 ms dans les deux et percentiles GPU invalides. Startup mobile 2 575/2 422 ms, TV 5 118,47/5 641,20 ms.
+
+### Fin du Lot A — matrice et fixtures (incrément à valider)
+
+- Contrat Kotlin `DeviceCapabilityUiPolicy` : disponibilité uniquement selon preuve effective et pertinence ; demande pertinente sans preuve = explication ; fonction non pertinente masquée. Live reste caché sur BOX/UNKNOWN, et sur les profils pertinents tant qu'aucune source réellement utilisable n'est validée par l'hôte. Aucun adaptateur OEM ajouté.
+- Tests JVM : matrice des statuts, expiration, non-pertinence des entrées BOX/UNKNOWN, projecteur sans tuner par défaut, Live strict ; fixtures synthétiques TDSystems et Xiaomi conformes aux informations de projet, projecteur générique et Fire TV non identifiée conservés sans preuve de capacité.
+- Tous les modèles de fixture sont exclusivement dans les tests, jamais des profils matériels auto-détectés. Pas de classification par fabricant ni de validation matérielle. Ce commit attend sa double CI avant déclaration de clôture du Lot A côté moteur/démos et reprise A2 (signaux et invalidation).
