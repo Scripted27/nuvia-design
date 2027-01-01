@@ -203,3 +203,77 @@ Le rôle HOME déclaré, l'activité HOME résolue, la distribution de la touche
 ### 11.7 Budget de distribution
 
 La cible de conception reste un APK universel léger d'environ 4 Mo maximum, à mesurer sur l'artefact complet réellement distribué. Les contraintes propres à une publication Play Store (AAB/bundle) ne sont pas importées dans le chemin APK sideloadé. Les exigences de pages mémoire 16 Ko ne sont pas ajoutées comme règle abstraite : elles sont évaluées si une bibliothèque native `.so`, une cible Android concernée ou un canal de distribution qui l'exige entre réellement dans le périmètre. Toute nouvelle bibliothèque doit avoir sa version vérifiée dans son dépôt officiel avant épinglage ; aucun ajout de dépendance n'est requis par cette décision.
+
+
+## 12. Profils physiques TV / box / projecteur et expériences adaptées
+
+### 12.1 Deux axes indépendants : forme physique et plateforme logicielle
+
+Le profil distingue impérativement :
+- **forme physique** : `TELEVISION`, `ANDROID_BOX`, `ANDROID_PROJECTOR`, `UNKNOWN` ;
+- **plateforme** : `ANDROID_TV_CERTIFIED`, `AOSP_NON_CERTIFIED`, `FIRE_OS`, `OPERATOR_TV`, `UNKNOWN`.
+
+La plateforme peut être détectée à partir de signaux système vérifiables ; la forme physique ne doit jamais être déduite d'un seul nom de fabricant, d'une résolution, de Leanback ou d'un paquet. Au premier lancement, l'utilisateur choisit TV, box ou projecteur. La détection fournit uniquement une présélection explicable. Le choix reste modifiable dans les réglages à tout moment, sans réinstallation ni perte de préférences, de bibliothèques, de profils ou d'historique. Une correction utilisateur produit un nouveau profil versionné et conserve la provenance de la détection initiale.
+
+Chaque champ possède les états `PROVEN`, `ABSENT` ou `UNKNOWN` (alignés sur `SUPPORTED / UNAVAILABLE / UNKNOWN` du contrat de capacité). Aucune fonctionnalité ne devient visible ou exécutable sur la base de `UNKNOWN`. Les faits déclarés pour un appareil de référence ne deviennent pas des règles globales.
+
+### 12.2 Profil BOX
+
+Une box Android telle que la Xiaomi TV Box S 3e génération (Android 14 / Google TV) n'est pas modélisée comme un téléviseur simplement parce qu'elle se connecte à un écran. Elle n'a pas d'entrées TV physiques à gérer dans le lanceur :
+- aucun item Live, aucun réglage Live, aucune option TNT/HDMI/AV, ni élément grisé : l'ensemble est absent de l'interface ;
+- héros éditorial classique pour l'accueil et les onglets ;
+- le flux réseau peut être proposé uniquement si une source réseau est réellement configurée et disponible, sans créer une fausse entrée physique ;
+- le diagnostic HOME distingue rôle déclaré, activité HOME résolue, réception de la touche et priorité réelle du lanceur système.
+
+La MiBox est le profil de preuve physique prioritaire pour ce comportement. Les limites de priorité HOME observées restent une contrainte système à tester ; aucune désactivation de composants Google n'est autorisée.
+
+### 12.3 Profil PROJECTEUR et adaptateur extensible
+
+Le projecteur est une forme physique distincte de la box, avec un accès aux commandes spécifiques uniquement si elles sont exposées et prouvées sur le modèle. Le contrat extensible `ProjectorControlAdapter` peut décrire indépendamment les capacités suivantes :
+- focus et autofocus ;
+- correction trapézoïdale manuelle et automatique ;
+- zoom et alignement ;
+- couleur du mur ;
+- mode jeu et faible latence ;
+- EDID ;
+- 3D ;
+- protection oculaire ;
+- batterie et état d'alimentation.
+
+Chaque capacité est facultative et porte état, provenance, action disponible, éventuel lien/intent système, et résultat de la dernière sonde. L'adaptateur constructeur peut ouvrir un panneau propriétaire seulement si son API/intent est documenté et vérifié pour ce modèle. En l'absence d'accès direct prouvé, le moteur propose un repli vers les réglages Android accessibles ou masque l'action ; il ne fabrique pas un panneau optique générique et ne promet jamais une fonction absente. La liste de capacités n'implique pas que tous les projecteurs les possèdent.
+
+Le profil projecteur reste `UNKNOWN` au niveau de la validation matérielle jusqu'à l'essai sur un projecteur Android réel. Les tests unitaires peuvent valider les contrats et replis, pas la compatibilité constructeur.
+
+### 12.4 Profil TELEVISION : menus, télécommande et découverte des entrées
+
+Le profil TV peut exposer des raccourcis vers les menus système/fournisseur réellement accessibles pour les fonctions de la télécommande. Le routage des touches doit être explicite : chaque touche est mappée vers une action documentée et disponible, les touches inconnues ou réservées au système sont transmises au comportement hôte/système sans interception abusive. Le moteur ne prétend pas pouvoir remplacer les réglages privilégiés d'un firmware AOSP non certifié.
+
+La découverte des entrées interroge à l'exécution les sources réellement exposées par la plateforme ou l'adaptateur fournisseur. Le modèle d'entrée est ouvert et extensible : identifiant stable, type déclaré par la source, nom d'affichage fourni par l'appareil, disponibilité, état de signal, capacité de sélection, provenance et éventuelles métadonnées CEC. Il ne contient pas une énumération codée en dur limitée à HDMI/TNT/VGA. Les entrées HDMI, HDMI-CEC, AV, TNT/DVB, câble, VGA et tout autre type n'apparaissent que si elles sont renvoyées par l'API ou l'adaptateur réel. Les noms CEC sont lus lorsqu'une interface autorisée les expose ; ils ne sont ni synthétisés ni déduits.
+
+Sur Android, l'adaptateur neutre peut interroger les API publiques TV Input Framework (par ex. liste d'entrées et métadonnées de `TvInputInfo`) quand elles existent et sont accessibles à l'application. Les fonctions matérielles/CEC ou menus fournisseur qui exigent des permissions système, une signature OEM ou une API privée restent `UNKNOWN/UNAVAILABLE` pour une application tierce jusqu'à preuve d'un accès autorisé. L'adaptateur Realtek de la TDSystems ne doit utiliser que les services Realtek HDMI/AV/TNT/analogique confirmés pour ce modèle. Aucun paquet MediaTek, Homwee ou Changhong ne sera ajouté à ce profil.
+
+### 12.5 Live TV : sources physiques, flux réseau et héros d'accueil
+
+Le moteur Live a deux chemins de lecture distincts :
+1. **Entrée physique / tuner TV** : l'application tierce ne décode pas elle-même le flux matériel HDMI, AV ou TNT. Elle demande au service TV public ou à l'adaptateur OEM pris en charge de sélectionner et présenter l'entrée ; l'aperçu n'est possible que si le service fournit une surface/flux d'aperçu autorisé. Le moteur ne prétend pas extraire le signal HDMI ni contourner les protections.
+2. **Flux réseau** : le moteur réseau lit et décode le flux avec son lecteur logiciel et les codecs autorisés.
+
+Ces deux chemins convergent vers un contrat de présentation commun mais conservent leurs sessions, erreurs et preuves propres. Le contrat de source doit pouvoir répondre à `AVAILABLE`, `NO_SIGNAL`, `DISCONNECTED`, `UNAUTHORIZED`, `UNSUPPORTED` et `UNKNOWN`. Un écran noir, une surface vide ou une capture noire ne constitue jamais une preuve d'aperçu valide.
+
+Sur TV seulement, si une source physique réelle est découverte et sélectionnable, l'utilisateur peut activer l'option Live dans les réglages. L'option est complètement absente pour une box. Sur un projecteur, elle n'existe que si une entrée réelle est prouvée ; aucune option TNT ne peut être affichée par analogie. Si l'option est activée, l'accueil peut remplacer son héros éditorial par un aperçu de la dernière entrée réellement utilisée, dans une fenêtre dédiée. L'utilisateur peut désactiver ce remplacement. Les autres onglets conservent leur héros éditorial adapté au contenu (films, séries ou autre type d'onglet) ; le héros Live de l'accueil et les héros éditoriaux des autres onglets coexistent.
+
+L'identifiant de la dernière entrée et celui de la dernière chaîne ne sont persistés qu'après sélection et validation réelles. Au démarrage, le moteur tente de restaurer cette source via son adaptateur ; si elle est absente, débranchée, sans signal, non autorisée ou indisponible, il revient immédiatement au héros éditorial avec un badge d'état explicite. Aucun aperçu noir n'est présenté comme un contenu live.
+
+### 12.6 Session Live exclusive et cycle de vie
+
+Il existe au maximum une session Live active, avec un propriétaire unique (par ex. accueil en aperçu ou lecteur plein écran). Les transitions sont sérialisées et portent un identifiant de session/génération afin qu'une réponse tardive ne puisse pas ressusciter une session libérée. Avant plein écran, changement d'onglet, retour HOME, pause/arrêt ou reprise, le propriétaire courant doit demander la libération et attendre un accusé vérifiable `RELEASED` du lecteur/service ; `release()` appelé ou timeout seul ne vaut pas preuve. En l'absence de preuve, la nouvelle session ne démarre pas et l'UI revient au repli éditorial. La reprise ne lance jamais une seconde session tant que l'ancienne n'est pas résolue.
+
+Tests obligatoires : propriétaire unique sous concurrence ; transitions répétées et rapides ; libération avant chaque transition ; réponse tardive après annulation ; restauration de la dernière entrée/chaîne ; absence/débranchement/perte de signal ; repli avec badge ; aucune image noire acceptée ; aucune entrée physique sur BOX ; projecteur sans tuner n'affichant pas TNT.
+
+### 12.7 Ordre de lancement et diagnostic
+
+Avant d'exécuter la logique spécifique TV/box/projecteur, l'écran de diagnostic présente la forme physique choisie, la plateforme détectée, les capacités prouvées/absentes/inconnues, leur provenance, les entrées découvertes, les limites d'accès aux menus et le diagnostic HOME. Il reste accessible ensuite dans les réglages. Les données de diagnostic sont minimisées et locales ; aucune donnée personnelle n'est requise.
+
+### 12.8 Canevas, zones de sécurité et géométrie
+
+Le canevas logique de référence TV reste 960 × 540 dp. Les marges de sécurité (safe areas) sont des tokens distincts du padding de composant, configurables et mesurés sur les cibles réelles. La box, la TV et le projecteur peuvent fournir des insets/overscan différents ; aucune valeur n'est inventée. Les tests couvrent canevas, focus, héros éditorial, fenêtre Live et menus projecteur aux géométries mesurées. Le canevas ne force jamais la résolution ou la densité système.
