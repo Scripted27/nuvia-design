@@ -255,6 +255,128 @@ class DeviceCapabilityProfileTest {
     }
 
     @Test
+    fun automaticPhysicalDeviceSelectionDoesNotGuessFromUnknownSignals() {
+        val profile = DeviceCapabilityProfile.unknown()
+        assertEquals(PhysicalDeviceSelection.AUTOMATIC, profile.physicalDeviceSelection)
+        assertEquals(PhysicalDeviceKind.UNKNOWN, profile.physicalDeviceKindAt(1_000L))
+
+        val packageHint = evidence(source = CapabilityEvidenceSource.PACKAGE_HINT)
+        val hinted = DeviceCapabilityProfile.detected(
+            platform = PlatformAssessment.unknown("Platform not certified."),
+            physicalDevice = PhysicalDeviceDetection.unknown(
+                "A package hint cannot distinguish a TV, box, operator STB or projector.",
+                packageHint,
+            ),
+        )
+        assertEquals(PhysicalDeviceKind.UNKNOWN, hinted.physicalDeviceKindAt(1_000L))
+    }
+
+    @Test
+    fun physicalFamilyDetectionRequiresProviderOrPhysicalTestEvidence() {
+        assertFailsWith<IllegalArgumentException> {
+            PhysicalDeviceDetection(
+                PhysicalDeviceKind.TELEVISION,
+                evidence = evidence(source = CapabilityEvidenceSource.SYSTEM_API),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            PhysicalDeviceDetection(
+                PhysicalDeviceKind.PROJECTOR,
+                evidence = evidence(source = CapabilityEvidenceSource.PACKAGE_HINT),
+            )
+        }
+        val proven = PhysicalDeviceDetection(
+            PhysicalDeviceKind.TELEVISION,
+            evidence = evidence(source = CapabilityEvidenceSource.PHYSICAL_TEST),
+        )
+        val profile = DeviceCapabilityProfile.detected(
+            platform = PlatformAssessment.unknown("Platform independent from physical family."),
+            physicalDevice = proven,
+        )
+        assertEquals(PhysicalDeviceKind.TELEVISION, profile.physicalDeviceKindAt(1_000L))
+        assertEquals(PhysicalDeviceKind.UNKNOWN, profile.physicalDeviceKindAt(2_000L))
+    }
+
+    @Test
+    fun explicitPhysicalDeviceSelectionIsVersionedAndSeparateFromDetection() {
+        val detected = PhysicalDeviceDetection.unknown(
+            "Android public signals cannot prove the exact physical family.",
+        )
+        val profile = DeviceCapabilityProfile.detected(
+            platform = PlatformAssessment.unknown("Platform not certified."),
+            physicalDevice = detected,
+        )
+        val selected = profile.withPhysicalDeviceSelection(
+            PhysicalDeviceSelection.BOX_OR_HDMI_STICK,
+            evidence(
+                source = CapabilityEvidenceSource.USER_SELECTION,
+                scope = CapabilityEvidenceScope.USER_CONFIGURATION,
+            ),
+        )
+
+        assertEquals(0L, profile.version)
+        assertEquals(1L, selected.version)
+        assertEquals(detected, selected.detectedPhysicalDevice)
+        assertEquals(PhysicalDeviceKind.UNKNOWN, profile.physicalDeviceKindAt(1_001L))
+        assertEquals(PhysicalDeviceKind.BOX_OR_HDMI_STICK, selected.physicalDeviceKindAt(1_001L))
+
+        val changedInSettings = selected.withPhysicalDeviceSelection(
+            PhysicalDeviceSelection.TELEVISION,
+            evidence(
+                source = CapabilityEvidenceSource.USER_SELECTION,
+                scope = CapabilityEvidenceScope.USER_CONFIGURATION,
+                observedAt = 1_100L,
+            ),
+        )
+        assertEquals(2L, changedInSettings.version)
+        assertEquals(PhysicalDeviceKind.TELEVISION, changedInSettings.physicalDeviceKindAt(1_101L))
+        assertEquals(PhysicalDeviceKind.BOX_OR_HDMI_STICK, selected.physicalDeviceKindAt(1_101L))
+    }
+
+    @Test
+    fun clearingPhysicalDeviceSelectionReturnsToDetectionWithoutErasingEvidence() {
+        val detected = PhysicalDeviceDetection(
+            PhysicalDeviceKind.OPERATOR_STB,
+            evidence = evidence(source = CapabilityEvidenceSource.PROVIDER_CONFIRMED),
+        )
+        val profile = DeviceCapabilityProfile.detected(
+            platform = PlatformAssessment.unknown("Platform unknown."),
+            physicalDevice = detected,
+        )
+        val selected = profile.withPhysicalDeviceSelection(
+            PhysicalDeviceSelection.PROJECTOR,
+            evidence(
+                source = CapabilityEvidenceSource.USER_SELECTION,
+                scope = CapabilityEvidenceScope.USER_CONFIGURATION,
+            ),
+        )
+        val automatic = selected.clearPhysicalDeviceSelection()
+
+        assertEquals(2L, automatic.version)
+        assertEquals(PhysicalDeviceSelection.AUTOMATIC, automatic.physicalDeviceSelection)
+        assertEquals(detected, automatic.detectedPhysicalDevice)
+        assertEquals(PhysicalDeviceKind.OPERATOR_STB, automatic.physicalDeviceKindAt(1_001L))
+        assertSame(automatic, automatic.clearPhysicalDeviceSelection())
+    }
+
+    @Test
+    fun physicalDeviceSelectionRejectsNonUserEvidenceAndUnknownSelectionsCannotBeForced() {
+        val profile = DeviceCapabilityProfile.unknown()
+        assertFailsWith<IllegalArgumentException> {
+            profile.withPhysicalDeviceSelection(
+                PhysicalDeviceSelection.TELEVISION,
+                evidence(source = CapabilityEvidenceSource.PHYSICAL_TEST),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            profile.withPhysicalDeviceSelection(
+                PhysicalDeviceSelection.AUTOMATIC,
+                evidence(source = CapabilityEvidenceSource.PACKAGE_HINT),
+            )
+        }
+    }
+
+    @Test
     fun profileVersionOverflowIsRejectedInsteadOfWrapping() {
         val profile = DeviceCapabilityProfile.unknown(version = Long.MAX_VALUE)
         assertFailsWith<IllegalStateException> {
