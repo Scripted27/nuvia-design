@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.LazyRowScope
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -246,7 +246,7 @@ fun EngineRow(
     title: String? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp),
     itemSpacing: Dp = 16.dp,
-    content: LazyRowScope.() -> Unit,
+    content: LazyListScope.() -> Unit,
 ) {
     Column(modifier = modifier) {
         if (title != null) {
