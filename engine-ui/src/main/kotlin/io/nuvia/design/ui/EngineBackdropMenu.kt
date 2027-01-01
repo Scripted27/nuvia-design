@@ -2,6 +2,7 @@ package io.nuvia.design.ui
 
 import android.os.Build
 import android.view.WindowManager
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -46,6 +47,7 @@ fun EngineBackdropMenuDialog(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     dimAmount: Float = 0.18f,
+    backdropBlurSupportedOverride: Boolean? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     if (!visible) return
@@ -62,10 +64,10 @@ fun EngineBackdropMenuDialog(
         ),
     ) {
         val window = (view.parent as? DialogWindowProvider)?.window
-        val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            window != null && view.isHardwareAccelerated
+        val blurSupported = backdropBlurSupportedOverride ?: (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && window != null && view.isHardwareAccelerated)
         val resolved = tokens.resolve(hasBackdropRenderer = blurSupported)
         SideEffect {
+            Log.i("NuviaDesignBackdrop", "backdrop_resolution requested=${tokens.backdropMode};effective=${resolved.effectiveBackdropMode};radius_dp=${resolved.effectiveBlurRadiusDp};sdk=${Build.VERSION.SDK_INT};hardware_accelerated=${view.isHardwareAccelerated};override=${backdropBlurSupportedOverride ?: "auto"}")
             if (window != null) {
                 window.setBackgroundDrawableResource(android.R.color.transparent)
                 window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
