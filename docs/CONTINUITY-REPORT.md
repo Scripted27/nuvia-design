@@ -71,3 +71,35 @@ Les callbacks laissent la persistance des thèmes nommés à l'application hôte
 5. Ajouter un protocole de persistance hôte pour enregistrer/renommer/dupliquer/restaurer les thèmes, sans déplacer stockage profil dans engine-core.
 
 Ne jamais fusionner PR #3 sans approbation explicite. Poursuivre par commits courts, vérifier push et pull_request du SHA exact, garder les tests et seuils intacts.
+
+
+## LOT onglets verticaux — vérification au 2027-01-01
+
+- Point de départ vérifié : `9a4abf40625b99fb86add65e6cf3318c1700eb1c`; `main` intacte à `812255faeb2f6c3832fbbb051b122ea5e5fe00b2`.
+- `308813025834f9d8015aaa0f1cb8d7e3daece76d` : première implémentation d'un layout vertical/horizontal orienté par `TabBarPlacement`. Les deux workflows ont échoué sur une incompatibilité API Compose : `Constraints.constrainWidth/constrainHeight` non résolus.
+- `3f2ea7a9fd90b69a8139a84c7b3cdac8d050b451` : correction de mesure via bornes `minWidth/maxWidth/minHeight/maxHeight`, sans changer les tests ni seuils.
+- Push `53090958697`, job `164402137297` : SUCCESS.
+- Pull request `53090963354`, job `164402152577` : SUCCESS.
+- Artefact push `18381359860`, 28 592 121 octets, SHA-256 `63c0f553ca06c8fc5d20922a48ce55256dea828f9f6b167cc4e0114f8cf0c216`.
+- Artefact PR `18382802063`, 28 487 147 octets, SHA-256 `95d00df4bb6d21aa13436578dec9ec0256687a0243f00f5fbd32b81a6c477362`.
+- APK TV release non signé : 1 317 099 octets ; SHA-256 `4b4f55efb0571668f89455219a4eafa4ec8983d3a81498ad6f4d36ab6f5ecfd1`.
+- Captures : TV 1920×1080, 585 479 octets ; mobile 1280×720, 256 955 octets.
+- Startup : mobile API35 3 931 ms ; TV API36 `am start -W` TotalTime 7 545 ms (host readiness measurement 8 092.4 ms).
+- Mémoire snapshot : mobile PSS 81 718 KB / RSS 204 548 KB ; TV PSS 78 856 KB / RSS 125 856 KB (swap PSS 34 525 KB).
+- D-pad TV API36 : RIGHT focus/sélectionne Library. Restauration viewport `library-item-13`, index 12, offset 214 px. Hero rotation distincte confirmée, 5 000 ms, fondu 700 ms. Pipeline image locale : 320×180, 230 400 octets.
+- Indépendance : engine-core 24 sources, engine-ui 17, demo-android 2, demo-tv 4 ; 0 finding.
+- Benchmark SwiftShader : 480 événements/300 ms, 177.8 s, 1 604 frames valides, 1 602 janky (99.88 %), p50/p90/p95 105/150/150 ms ; latence d'entrée élevée sur 2 frames ; percentiles GPU invalides (bucket overflow 4950 ms). Ce résultat est mauvais et doit rester visible ; émulateur logiciel uniquement, pas de conclusion physique.
+
+### Limites du lot
+
+- Le composant `EngineTabBar` dispose maintenant d'un layout vertical et de navigation Haut/Bas pour les placements START/END. Les workflows compilent et les tests existants passent.
+- Le smoke test D-pad CI valide toujours le placement horizontal TOP ; il ne valide pas encore les placements START/END, BOTTOM et FLOATING à l'écran. Ne pas annoncer les cinq placements comme visuellement démontrés.
+- Le composant `EngineTabPresentationSurface` place la surface dans sa boîte parent ; l'intégration des rails latéraux dans la structure globale des deux démos et les captures correspondantes restent à faire.
+- Pas de test Compose interactif dédié pour les contrôles du panneau de personnalisation à ce stade.
+- Le flou de fenêtre natif et son fallback sont compilés et intégrés ; un test visuel automatisé ouvrant le dialogue et capturant le fond reste à ajouter.
+- Xiaomi TV Box S physique : protocole uniquement, aucun essai réel.
+
+### Gouvernance à la tête 3f2ea7a
+
+- PR #3 ouverte, draft, non fusionnée ; main inchangée à `812255faeb2f6c3832fbbb051b122ea5e5fe00b2`.
+- Aucun seuil relevé, aucun test supprimé/affaibli, aucun achat.
