@@ -280,3 +280,14 @@ Dans `DeviceCapabilityProfile.kt` :
 ### Gouvernance
 
 PR #3 reste draft/non fusionnée. Main demeure `812255faeb2f6c3832fbbb051b122ea5e5fe00b2`. Pas de commit main, pas de force-push, pas de licence modifiée, pas d'achat, pas de seuil relevé, pas de test supprimé/affaibli, pas de validation physique inventée.
+
+
+## Reprise Business — 1er janvier 2027 : Lot A, incrément stockage hôte
+
+- Point de reprise confirmé sur GitHub : `f45dab7dd6504288416a4c9c737098f9a2189863`.
+- Push `53122105842`, job `164499505085` ; pull_request `53122110289`, job `164499518701` : SUCCESS, étapes 1–13 vérifiées individuellement.
+- PR #3 ouverte, draft, non fusionnée ; sa base réelle est `docs/engine-foundation-v1` (non modifiée). Main reste `812255faeb2f6c3832fbbb051b122ea5e5fe00b2`.
+- Le SHA de reprise avait déjà ajouté les tests d'expiration et de conservation des observations du profil ; ils ne sont pas répétés ni affaiblis.
+- Le nouvel incrément ajoute un format versionné de préférence physique (Kotlin pur), des tests de round-trip, de rejet des schémas inconnus et de changement non destructif du profil, ainsi qu'un stockage SharedPreferences privé dans chacun des deux hôtes de démonstration. Une sélection AUTOMATIC confirmée se distingue d'un premier lancement sans choix. Un format inconnu/corrompu est conservé sans écrasement.
+- Le stockage est séparé des données de bibliothèque/historique. Il reste à brancher les deux contrôleurs UI, puis à prouver le parcours premier lancement/réglages/redémarrage et la conservation des données hôte en exécution. Le Lot A n'est pas déclaré terminé.
+- La CI du nouvel incrément doit être vérifiée pour les deux événements du SHA exact avant toute suite. Aucune validation physique revendiquée.
