@@ -77,3 +77,19 @@ L'ordre ci-dessous privilégie les frontières vérifiables et la preuve d'indé
 - Pas de seuil de performance inventé : les budgets sont établis à partir d'une baseline reproductible.
 - Le moteur ne doit pas dépendre de Nuvia ; la démo doit rester autonome.
 - Toute fonctionnalité facultative doit pouvoir être omise par une application cliente.
+
+
+## File d'attente transversale — compatibilité launcher et sources TV
+
+Cette file s'ajoute aux phases existantes ; elle ne remplace ni les preuves UI/D-pad déjà en cours, ni les validations matérielles. Les nouveaux contrats restent dans les modules existants tant qu'une frontière testable ne justifie pas un module interne supplémentaire.
+
+1. **Profil de capacités immuable** — définir les états `SUPPORTED / UNAVAILABLE / UNKNOWN`, provenance, portée, classification de plateforme et surcharge manuelle versionnée. Ajouter tests unitaires garantissant qu'une capacité inconnue n'active rien et qu'une surcharge ne détruit pas la preuve détectée.
+2. **Diagnostic au premier lancement** — afficher plateforme, version/build, capacités prouvées/absentes/inconnues, preuves et anomalies HOME avant d'exécuter la logique TV. Détection paquet en présélection seulement ; sélection du type d'entrée physique par l'utilisateur.
+3. **Matrice TV confirmée** — TDSystems K58DLJ12US Realtek/Android 9 AOSP/Zeasn ; Xiaomi TV Box S 3e génération Android 14/Google TV avec test HOME dédié ; Fire TV reste inconnue jusqu'à identification. Ne pas importer les paquets d'autres constructeurs.
+4. **Contrats Live facultatifs** — séparer entrées HDMI/AV, tuners TNT/analogiques et flux réseau ; formaliser un propriétaire unique et un bail/session exclusif avec accusé de libération vérifiable sur plein écran, changement d'onglet, HOME, pause/arrêt et reprise. L'implémentation lecteur et les services fournisseurs restent dans l'application hôte.
+5. **Visibilité UI conditionnelle** — masquer totalement Live tant qu'aucune source n'est réellement validée ; tester les cas zéro source, source inconnue, source déclarée mais non ouvrable et source disponible.
+6. **Canevas et zones de sécurité** — introduire le canevas logique 960 × 540 dp et des tokens de marges de sécurité ; établir les valeurs par captures et mesures d'insets/overscan sur chaque cible.
+7. **Budget APK et dépendances** — mesurer l'APK universel complet contre la cible d'environ 4 Mo ; n'ajouter aucune dépendance non vérifiée dans son dépôt officiel. N'appliquer les contraintes AAB/Play ou 16 Ko que si le canal de distribution ou une bibliothèque native les rend pertinentes.
+8. **Validation matérielle** — Xiaomi physique selon `docs/MIBOX-VALIDATION.md` ; TDSystems seulement avec les services Realtek réellement disponibles et autorisés ; Fire TV après identification. Séparer toujours émulateur SwiftShader, AOSP physique et appareil certifié.
+
+**Critères de sortie :** aucun `UNKNOWN` ne rend une fonction visible ; aucune session Live concurrente ; preuve de libération avant chaque transition ; aucun paquet fournisseur non confirmé ; aucune modification de composant système ; un seul APK ; tests et seuils existants inchangés.
