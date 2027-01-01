@@ -167,7 +167,7 @@ internal class HostCapabilityObserver(context: Context) : AutoCloseable {
             val inputs = manager.tvInputList.orEmpty().filter { it.id.isNotBlank() }.distinctBy { it.id }.map { input ->
                 DiagnosticTvInput(
                     id = input.id,
-                    label = runCatching { input.loadLabel(pm)?.toString()?.takeIf { it.isNotBlank() } }.getOrNull(),
+                    label = runCatching { input.loadLabel(app)?.toString()?.takeIf { it.isNotBlank() } }.getOrNull(),
                     platformType = input.type,
                     platformState = runCatching { manager.getInputState(input.id) }.getOrNull(),
                 )
