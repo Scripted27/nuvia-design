@@ -144,7 +144,10 @@ class TvDemoActivity : ComponentActivity() {
                 Log.w(TAG, "image_pipeline_not_ready state=${state.javaClass.simpleName}")
             }
         }
-        setContent { TvDemoScreen(fixtureBitmap) }
+        val testPlacement = intent.getStringExtra("nuvia.test.tabPlacement")?.let { runCatching { TabBarPlacement.valueOf(it) }.getOrNull() } ?: TabBarPlacement.TOP
+        val testShowBackdrop = intent.getBooleanExtra("nuvia.test.showBackdrop", false)
+        val testForceOpaqueBackdrop = intent.getBooleanExtra("nuvia.test.forceOpaqueBackdrop", false)
+        setContent { TvDemoScreen(fixtureBitmap, testPlacement, testShowBackdrop, testForceOpaqueBackdrop) }
     }
 
     override fun onDestroy() {
@@ -154,7 +157,7 @@ class TvDemoActivity : ComponentActivity() {
 }
 
 @Composable
-private fun TvDemoScreen(fixtureBitmap: Bitmap?) {
+private fun TvDemoScreen(fixtureBitmap: Bitmap?, initialPlacement: TabBarPlacement, showBackdropInitially: Boolean, forceOpaqueBackdrop: Boolean) {
     val tabs = remember {
         listOf(
             EngineTab("home", "Accueil"),
@@ -167,11 +170,11 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?) {
         mutableStateOf(TabNavigationState(selectedTabId = "home"))
     }
     var tabBarHasFocus by remember { mutableStateOf(false) }
-    var showBackdropMenu by remember { mutableStateOf(false) }
+    var showBackdropMenu by remember { mutableStateOf(showBackdropInitially) }
     var appearance by remember { mutableStateOf(ThemeAppearanceTokens(blurRadiusDp = 22f, materialOpacity = 0.88f)) }
     var palette by remember { mutableStateOf(ColorPalettes.dark) }
     var typography by remember { mutableStateOf(TypographyCustomizationTokens(fontFamilyId = "sans-serif-condensed", textColorArgb = 0xFFB2C0D2L, fontWeight = 500, fontSizeSp = 16f)) }
-    var tabPresentation by remember { mutableStateOf(TabPresentationTokens(placement = TabBarPlacement.TOP, backgroundArgb = 0xE6142238L, backgroundOpacity = 0.94f, cornerRadiusDp = 18f, borderArgb = 0xFF40536BL, borderWidthDp = 1f)) }
+    var tabPresentation by remember { mutableStateOf(TabPresentationTokens(placement = initialPlacement, backgroundArgb = 0xE6142238L, backgroundOpacity = 0.94f, cornerRadiusDp = 18f, borderArgb = 0xFF40536BL, borderWidthDp = 1f)) }
     var menuPresentation by remember { mutableStateOf(MenuPresentationTokens(placement = MenuPlacement.FLOATING, backdropMode = MenuBackdropMode.BLURRED_PREVIEW, surfaceArgb = 0xEE142238L, surfaceOpacity = 0.88f, blurRadiusDp = 22f, widthDp = 460f, cornerRadiusDp = 24f, borderArgb = 0xFF78D7C2L)) }
     val selected = tabs.firstOrNull { it.id == navigation.selectedTabId } ?: tabs.first()
     val listStates = remember {
@@ -554,6 +557,7 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?) {
                             visible = showBackdropMenu,
                             tokens = menuPresentation,
                             onDismissRequest = { showBackdropMenu = false },
+                            backdropBlurSupportedOverride = if (forceOpaqueBackdrop) false else null,
                         ) {
                             Column(
                                 Modifier.padding(28.dp),
