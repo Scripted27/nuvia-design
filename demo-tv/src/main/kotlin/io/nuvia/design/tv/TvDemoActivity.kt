@@ -306,7 +306,7 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?) {
                         if (artwork.id == "hero-art-1" && fixtureBitmap != null) {
                             Image(
                                 bitmap = fixtureBitmap.asImageBitmap(),
-                                contentDescription = artwork.description,
+                                contentDescription = artwork.contentDescription,
                                 modifier = artworkModifier,
                                 contentScale = ContentScale.Crop,
                             )
