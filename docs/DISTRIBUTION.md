@@ -54,3 +54,20 @@ dans l'application cliente.
 2. Application cliente minimale consommant l'AAR seule (pas le composite).
 3. R8/minification cliente, règles consumer ProGuard si nécessaires.
 4. Notices licences, taille AAR mesurée, compatibilité minSdk/compileSdk.
+
+## Audit propagation BOM Compose (NUV-PIS-004)
+
+Vérifié dans `engine-ui/build.gradle.kts` à la tête de ce lot :
+`implementation(platform("androidx.compose:compose-bom:2026.12.00"))` et
+`androidTestImplementation(platform(...))`. Une plateforme en
+`implementation` ne se propage pas aux consommateurs d'une AAR : le POM
+publié ne porterait pas le BOM, et les dépendances `api` Compose
+(foundation, material3, ui) arriveraient sans versions alignées par le
+moteur. Avant première publication, choisir et appliquer l'une des voies :
+1. passer le BOM en `api(platform(...))` pour le propager comme
+   contrainte aux consommateurs, ou
+2. publier des versions explicites par artefact Compose dans le POM.
+Coordonnées retenues, inchangées : `io.nuvia:engine-core` (JAR) et
+`io.nuvia:engine-ui` (AAR), version unique alignée. Aucune publication
+dans ce lot ; `publishToMavenLocal` + client AAR seule restent les
+vérifications préalables listées plus haut.

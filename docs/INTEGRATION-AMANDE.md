@@ -113,3 +113,11 @@ enum class EngineDialogInitialFocus { PRIMARY, SECONDARY }
 - Distribution : build composite à SHA exact, voir `docs/DISTRIBUTION.md`.
 - Validation boîtier réel : 0 % ; les tests instrumentés CI sont sur
   émulateur TV API 36, pas une mesure MiBox.
+
+## NUV-PIS-004 — média générique et Hero renommé
+
+Voir `docs/MEDIA-ADAPTATIF.md` : imports, signatures exactes
+`EngineMediaFrame` (slot Compose et slot AndroidView hôte), états
+`EngineMediaState` pilotés par l'hôte, `HeroBannerState` /
+`HeroBannerGallery` (anciennes façades `HeroBanner` dépréciées WARNING),
+exemple compilable `demo-tv/.../MediaIntegrationExample.kt`.

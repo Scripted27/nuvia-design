@@ -95,7 +95,7 @@ import io.nuvia.design.core.HeroContentState
 import io.nuvia.design.core.HeroItem
 import io.nuvia.design.core.HeroMetadata
 import io.nuvia.design.core.HeroMotionTokens
-import io.nuvia.design.ui.HeroBanner
+import io.nuvia.design.ui.HeroBannerState
 import io.nuvia.design.ui.AndroidImagePipeline
 import kotlinx.coroutines.launch
 
@@ -362,7 +362,7 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?, initialPlacement: TabBarPlaceme
                     }
                 }
 
-                HeroBanner(
+                HeroBannerState(
                     state = HeroContentState.Ready(heroDemoItems),
                     modifier = Modifier.fillMaxWidth().height(204.dp),
                     motionTokens = HeroMotionTokens(rotationIntervalMs = 5_000L, crossfadeDurationMs = 700L),

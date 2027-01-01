@@ -22,6 +22,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -519,12 +520,15 @@ internal fun io.nuvia.design.core.TypographyTokens.toComposeTypography(
 }
 
 
-/** Generic TV/mobile Hero banner with platform-owned image loading. */
+/** Generic TV/mobile Hero gallery (collection) with platform-owned image
+ * loading (NUV-PIS-004). Height adapts to the available viewport height
+ * unless [height] is given explicitly. */
 @Composable
-fun HeroBanner(
+fun HeroBannerGallery(
     items: List<HeroItem>,
     artwork: Map<String, Painter>,
     modifier: Modifier = Modifier,
+    height: Dp? = null,
     rotationIntervalMillis: Long = 8_000L,
     crossfadeMillis: Int = 700,
     scrollOffsetPx: Float = 0f,
@@ -556,7 +560,9 @@ fun HeroBanner(
     val previousPainter = artwork[previousItem.artwork.id]
     val currentPainter = artwork[currentItem.artwork.id]
 
-    Box(modifier.fillMaxWidth().height(520.dp).clip(RoundedCornerShape(24.dp)).alpha(alpha)) {
+    BoxWithConstraints(modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).alpha(alpha)) {
+        val heroHeight = height ?: if (maxHeight == Dp.Infinity) 520.dp else io.nuvia.design.core.adaptiveHeroHeightDp(maxHeight.value).dp
+        Box(Modifier.fillMaxWidth().height(heroHeight)) {
         if (previousPainter != null && previousIndex != currentIndex) {
             Image(painter = previousPainter, contentDescription = previousItem.artwork.contentDescription, modifier = Modifier.fillMaxSize().alpha(1f - crossfade.value), contentScale = ContentScale.Crop)
         }
@@ -602,6 +608,7 @@ fun HeroBanner(
                 }
             }
         }
+        }
     }
 }
 
@@ -618,3 +625,40 @@ internal fun validateHeroBannerConfiguration(
     require(scrollFadeRangePx > 0f) { "Scroll fade range must be positive." }
     require(minAlpha == HeroScrollPolicy.MINIMUM_ALPHA) { "HeroBanner uses the core HeroScrollPolicy minimum alpha." }
 }
+
+/**
+ * Compatibility facade for [HeroBannerGallery]. Kept one transition version
+ * with a WARNING deprecation; new code must use [HeroBannerGallery] for the
+ * collection hero and [HeroBannerState] for the state-driven hero.
+ */
+@Deprecated(
+    message = "Use HeroBannerGallery (collection) or HeroBannerState (state).",
+    replaceWith = ReplaceWith("HeroBannerGallery(items, artwork, modifier, null, rotationIntervalMillis, crossfadeMillis, scrollOffsetPx, scrollFadeRangePx, minAlpha, isActive, onAction, onActionFocusChanged)"),
+    level = DeprecationLevel.WARNING,
+)
+@Composable
+fun HeroBanner(
+    items: List<HeroItem>,
+    artwork: Map<String, Painter>,
+    modifier: Modifier = Modifier,
+    rotationIntervalMillis: Long = 8_000L,
+    crossfadeMillis: Int = 700,
+    scrollOffsetPx: Float = 0f,
+    scrollFadeRangePx: Float = 420f,
+    minAlpha: Float = HeroScrollPolicy.MINIMUM_ALPHA,
+    isActive: Boolean = true,
+    onAction: (HeroAction) -> Unit = {},
+    onActionFocusChanged: (HeroAction, Boolean) -> Unit = { _, _ -> },
+) = HeroBannerGallery(
+    items = items,
+    artwork = artwork,
+    modifier = modifier,
+    rotationIntervalMillis = rotationIntervalMillis,
+    crossfadeMillis = crossfadeMillis,
+    scrollOffsetPx = scrollOffsetPx,
+    scrollFadeRangePx = scrollFadeRangePx,
+    minAlpha = minAlpha,
+    isActive = isActive,
+    onAction = onAction,
+    onActionFocusChanged = onActionFocusChanged,
+)

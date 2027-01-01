@@ -27,7 +27,7 @@ import io.nuvia.design.ui.EngineTab
 import io.nuvia.design.ui.EngineTabBar
 import io.nuvia.design.ui.EngineText
 import io.nuvia.design.ui.EngineTheme
-import io.nuvia.design.ui.HeroBanner
+import io.nuvia.design.ui.HeroBannerState
 
 /**
  * Minimal, client-independent integration example.
@@ -77,7 +77,7 @@ internal fun MinimalIntegrationExample() {
                 policy = TabFocusPolicy.FOCUS_SELECT,
                 requestInitialFocus = true,
             )
-            HeroBanner(
+            HeroBannerState(
                 state = heroState,
                 modifier = Modifier
                     .fillMaxWidth()
