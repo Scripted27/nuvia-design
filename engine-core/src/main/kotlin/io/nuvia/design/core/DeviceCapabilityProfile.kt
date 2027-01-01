@@ -302,10 +302,6 @@ class DeviceCapabilityProfile private constructor(
                 physicalDeviceSelectionEvidence != null,
         ) { "A non-automatic physical-device selection requires evidence." }
         require(
-            physicalDeviceSelection == PhysicalDeviceSelection.AUTOMATIC ||
-                physicalDeviceSelectionEvidence?.isValidAt(Long.MAX_VALUE) != null,
-        ) { "Selected physical-device evidence must be present." }
-        require(
             detectedPlatform.evidence?.source != CapabilityEvidenceSource.PACKAGE_HINT ||
                 detectedPlatform.classification == PlatformClassification.UNKNOWN,
         ) { "Package hints may only leave platform classification UNKNOWN." }
@@ -427,6 +423,9 @@ class DeviceCapabilityProfile private constructor(
         updated.remove(capability)
         return nextVersion(
             detectedPlatform = detectedPlatform,
+            detectedPhysicalDevice = detectedPhysicalDevice,
+            physicalDeviceSelection = physicalDeviceSelection,
+            physicalDeviceSelectionEvidence = physicalDeviceSelectionEvidence,
             detectedCapabilities = detectedCapabilities,
             capabilityOverrides = updated,
             platformOverride = platformOverride,
@@ -439,6 +438,9 @@ class DeviceCapabilityProfile private constructor(
         evidence: CapabilityEvidence,
     ): DeviceCapabilityProfile = nextVersion(
         detectedPlatform = detectedPlatform,
+        detectedPhysicalDevice = detectedPhysicalDevice,
+        physicalDeviceSelection = physicalDeviceSelection,
+        physicalDeviceSelectionEvidence = physicalDeviceSelectionEvidence,
         detectedCapabilities = detectedCapabilities,
         capabilityOverrides = capabilityOverrides,
         platformOverride = PlatformOverride(classification, reason, evidence),
