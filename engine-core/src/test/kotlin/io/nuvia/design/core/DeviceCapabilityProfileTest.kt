@@ -287,7 +287,10 @@ class DeviceCapabilityProfileTest {
         }
         val proven = PhysicalDeviceDetection(
             PhysicalDeviceKind.TELEVISION,
-            evidence = evidence(source = CapabilityEvidenceSource.PHYSICAL_TEST),
+            evidence = evidence(
+                source = CapabilityEvidenceSource.PHYSICAL_TEST,
+                validUntil = 1_500L,
+            ),
         )
         val profile = DeviceCapabilityProfile.detected(
             platform = PlatformAssessment.unknown("Platform independent from physical family."),
