@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import io.nuvia.design.core.HeroAction
 import io.nuvia.design.core.HeroItem
 import io.nuvia.design.core.HeroScrollPolicy
@@ -336,7 +337,10 @@ fun EngineTabBar(
         else placeables.sumOf { it.width } + gap * (placeables.size - 1).coerceAtLeast(0)
         val contentHeight = if (vertical) placeables.sumOf { it.height } + gap * (placeables.size - 1).coerceAtLeast(0)
         else placeables.maxOfOrNull { it.height } ?: 0
-        layout(constraints.constrainWidth(contentWidth), constraints.constrainHeight(contentHeight)) {
+        layout(
+            width = contentWidth.coerceIn(constraints.minWidth, constraints.maxWidth),
+            height = contentHeight.coerceIn(constraints.minHeight, constraints.maxHeight),
+        ) {
             var cursor = 0
             placeables.forEach { placeable ->
                 if (vertical) {
