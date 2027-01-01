@@ -275,32 +275,36 @@ class EngineFocusInstrumentedTest {
             Triple(1920, 1080, ThemeMode.LIGHT),
             Triple(3840, 2160, ThemeMode.DARK),
         )
-        for ((widthPx, heightPx, mode) in cases) {
-            compose.setContent {
-                CompositionLocalProvider(LocalDensity provides Density(2f)) {
-                    EngineTheme(tokens = DesignTokens(themeMode = mode)) {
-                        Box(
-                            Modifier
-                                .size((widthPx / 2).dp, (heightPx / 2).dp)
-                                .background(Color.Black),
-                        ) {
-                            Column {
-                                EngineCard(
-                                    title = "Un titre volontairement très long qui doit être tronqué proprement sans casser la mise en page TV",
-                                    subtitle = "Sous-titre également long pour vérifier le contraste et la troncature",
-                                    badge = "4K", onClick = {},
-                                    focusTokens = initial,
-                                )
-                                EngineButton(
-                                    label = "Action au libellé long",
-                                    onClick = {},
-                                    focusTokens = EngineFocusTokens(animationDurationMs = 0),
-                                )
-                            }
+        var caseIndex by mutableStateOf(0)
+        compose.setContent {
+            val (widthPx, heightPx, mode) = cases[caseIndex]
+            CompositionLocalProvider(LocalDensity provides Density(2f)) {
+                EngineTheme(tokens = DesignTokens(themeMode = mode)) {
+                    Box(
+                        Modifier
+                            .size((widthPx / 2).dp, (heightPx / 2).dp)
+                            .background(Color.Black),
+                    ) {
+                        Column {
+                            EngineCard(
+                                title = "Un titre volontairement très long qui doit être tronqué proprement sans casser la mise en page TV",
+                                subtitle = "Sous-titre également long pour vérifier le contraste et la troncature",
+                                badge = "4K", onClick = {},
+                                focusTokens = initial,
+                            )
+                            EngineButton(
+                                label = "Action au libellé long",
+                                onClick = {},
+                                focusTokens = EngineFocusTokens(animationDurationMs = 0),
+                            )
                         }
                     }
                 }
             }
+        }
+        repeat(cases.size) { index ->
+            compose.runOnIdle { caseIndex = index }
+            compose.waitForIdle()
             compose.onNodeWithText("Action au libellé long").assertIsDisplayed()
             compose.onNodeWithContentDescription(
                 "Un titre volontairement très long qui doit être tronqué proprement sans casser la mise en page TV, " +

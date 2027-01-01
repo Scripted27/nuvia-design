@@ -204,7 +204,10 @@ jobs:
           # pair of ADB calls here could fail after configuration already succeeded.
           printf '%s\\n' "$DISPLAY_SIZE_OUTPUT" > artifacts/tv-display-size.txt
           printf '%s\\n' "$DISPLAY_DENSITY_OUTPUT" > artifacts/tv-display-density.txt
-          gradle --no-daemon --console=plain :engine-ui:connectedDebugAndroidTest
+          TEST_RC=0
+          gradle --no-daemon --console=plain :engine-ui:connectedDebugAndroidTest || TEST_RC=$?
+          find engine-ui/build/outputs/androidTest-results -name '*.xml' -exec cat {} + 2>/dev/null || true
+          if [ "$TEST_RC" -ne 0 ]; then exit "$TEST_RC"; fi
           bash tools/run-tv-demo-smoke.sh
           bash tools/run-render-benchmark.sh
       - name: Upload demo evidence
