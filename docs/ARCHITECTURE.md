@@ -277,3 +277,47 @@ Avant d'exécuter la logique spécifique TV/box/projecteur, l'écran de diagnost
 ### 12.8 Canevas, zones de sécurité et géométrie
 
 Le canevas logique de référence TV reste 960 × 540 dp. Les marges de sécurité (safe areas) sont des tokens distincts du padding de composant, configurables et mesurés sur les cibles réelles. La box, la TV et le projecteur peuvent fournir des insets/overscan différents ; aucune valeur n'est inventée. Les tests couvrent canevas, focus, héros éditorial, fenêtre Live et menus projecteur aux géométries mesurées. Le canevas ne force jamais la résolution ou la densité système.
+
+
+### 12.9 Limites normatives de détection physique (précision de la recherche d'Imad)
+
+Cette sous-section précise et prévaut sur toute formulation antérieure qui pourrait laisser entendre qu'une API Android publique identifie la famille physique exacte.
+
+- Le CDD Android établit une catégorie de compatibilité **télévision Android** (notamment les caractéristiques Leanback et le type matériel TV) ; il ne fournit pas une taxonomie publique fiable permettant de distinguer box/clé HDMI, téléviseur intégré, STB opérateur et projecteur.
+- Les informations de connexion d'écran telles que `INTEGRATED`, `DIRECT`, `TRANSITIVE` ou `UNKNOWN`, avec nom/EDID éventuels, sont des indices de topologie. Elles peuvent manquer, être inconnues ou décrire un intermédiaire. Elles ne prouvent jamais à elles seules TV contre projecteur, box contre STB ou certification commerciale.
+- Le rôle HDMI-CEC qui distinguerait source et écran est privilégié et ne doit pas être supposé accessible à un lanceur tiers.
+- Les entrées TV Input Framework prouvent uniquement les sources/capacités réellement exposées (tuner, HDMI, composite, DisplayPort, etc.), pas la forme physique du produit. Le tuner complet, le scan des chaînes, l'EPG complet, l'accès conditionnel, les réglages de dalle et les réglages optiques relèvent du système/OEM/opérateur sauf API publique ou accord spécifique démontré.
+- Le statut STB opérateur est une catégorie commerciale/de certification, pas une inférence de nom de paquet ou de fabricant. Aucun API public générique ne prouve la famille projecteur.
+
+En conséquence, le profil sépare trois données qui ne doivent jamais être confondues :
+1. `detectedPlatform` : famille logicielle prouvée ou UNKNOWN ;
+2. `detectedPhysicalDevice` : classification physique prouvée uniquement par confirmation fournisseur ou essai physique reproductible ; sinon UNKNOWN ;
+3. `physicalDeviceSelection` : préférence utilisateur parmi `AUTOMATIC`, `BOX_OR_HDMI_STICK`, `TELEVISION`, `OPERATOR_STB`, `PROJECTOR`.
+
+En mode AUTOMATIC, UNKNOWN reste UNKNOWN. Les signaux de connexion d'écran, EDID, CDD/Leanback, résolution, paquet ou TV input peuvent alimenter une présélection explicable, jamais transformer seuls une suggestion en classification physique. Le premier lancement demande le choix de l'utilisateur ; la modification ultérieure incrémente le profil et ne touche ni bibliothèque, ni historique, ni autres données hôte.
+
+### 12.10 États UI et invalidation du cache de capacités
+
+Les capacités restent un snapshot immuable/versionné, mais le cache hôte doit être invalidé et les sondes pertinentes relancées lors de chacun de ces événements :
+- changement d'écran connecté/déconnecté ou de sa topologie ;
+- ajout, retrait ou changement d'état d'une entrée TV ;
+- changement de sortie audio / route audio.
+
+La couche hôte écoute les événements Android disponibles, puis reconstruit un nouveau snapshot ; engine-core ne dépend pas des API Android ni d'un mécanisme d'observation système.
+
+Règle normative de présentation :
+- **PROVEN / SUPPORTED** : afficher la fonction et permettre l'action si ses préconditions sont encore valides ;
+- **ABSENT / UNAVAILABLE ou UNKNOWN**, si l'utilisateur a explicitement demandé cette fonction et qu'elle a du sens pour le type choisi : afficher une explication d'indisponibilité et la preuve manquante, sans prétendre qu'elle fonctionne ;
+- fonction sans pertinence sémantique pour le type choisi : masquer entièrement l'entrée et ses réglages (ex. Live/HDMI/TNT sur BOX).
+
+L'état inconnu ne devient jamais une activation. Une préférence utilisateur n'est pas une preuve de capacité : elle peut demander l'affichage explicatif, pas rendre disponible le matériel.
+
+### 12.11 Manifeste, mises à jour et fonctions transversales
+
+- Un APK universel unique contient les profils et modules internes. Les caractéristiques Leanback sont facultatives et ne doivent pas exclure un AOSP non certifié. Aucun split APK par constructeur.
+- Toute détection de paquet utilise des déclarations `<queries>` minimales et précises correspondant aux intégrations réellement utilisées ; aucun accès large à toutes les applications et aucune collecte d'inventaire général.
+- La mise à jour automatique intégrée à l'application est une exigence transversale distincte du système de profils : canal/version vérifiés, téléchargement intègre, vérification cryptographique, consentement et installation via le mécanisme Android autorisé. Elle doit fonctionner sans supposer Play Store et ne doit jamais contourner l'autorisation système.
+- Le profil enfant doit être un profil local contrôlé par l'hôte, avec restrictions explicites et tests de contournement/focus ; aucun profil enfant ni contrôle parental n'est réputé livré par le simple contrat d'appareil.
+- Le mode hors ligne doit préserver navigation, bibliothèque et données déjà disponibles sans requérir réseau ; les fonctions réseau/Live réseau signalent clairement leur indisponibilité sans casser l'expérience locale.
+- Les réglages de flou et de transparence restent continus et configurables ; le fallback de flou indisponible doit être visuellement sûr (surface opaque) et ne doit pas simuler un flou matériel.
+- Les budgets de performance sont définis à partir de mesures reproductibles par appareil et renderer (démarrage, PSS/RSS, frame time, jank, latence D-pad, mémoire/cache et décodage image). Les données SwiftShader ne deviennent jamais un budget matériel ; aucun seuil existant n'est relevé pour faire passer un lot.
