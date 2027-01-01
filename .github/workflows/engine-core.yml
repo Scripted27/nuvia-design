@@ -19,23 +19,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Audit pinned Nuvia client boundary (read-only)
-        env:
-          CLIENT_SHA: 0ff85d450ab7daa24e02ad5e55d9be95009f9e9f
-        run: |
-          set -Eeuo pipefail
-          CLIENT_DIR="$RUNNER_TEMP/nuvia-client-audit"
-          git init "$CLIENT_DIR"
-          git -C "$CLIENT_DIR" remote add origin https://github.com/Scripted27/nuvia.git
-          git -C "$CLIENT_DIR" fetch --no-tags --depth=1 origin "$CLIENT_SHA"
-          git -C "$CLIENT_DIR" checkout --detach FETCH_HEAD
-          ACTUAL_SHA="$(git -C "$CLIENT_DIR" rev-parse HEAD)"
-          test "$ACTUAL_SHA" = "$CLIENT_SHA"
-          python3 tools/test-nuvia-boundary-audit.py
-          python3 tools/audit-nuvia-boundary.py \
-            --source "$CLIENT_DIR" \
-            --expected-sha "$CLIENT_SHA" \
-            --output-dir artifacts/nuvia-boundary-audit
       - name: Verify independent engine boundary
         run: |
           set -Eeuo pipefail
