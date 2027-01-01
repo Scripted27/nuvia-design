@@ -302,8 +302,24 @@ for pos in ("START","END"):
     log=adb("logcat","-d","-s","NuviaDesignTvDemo:I","*:S").stdout
     Path(f"artifacts/tv-rail-{pos.lower()}-focus.txt").write_text(log)
     if "focused_tab=library;selected_tab=library" not in log: raise SystemExit(f"{pos}: DOWN did not select Library")
-    adb("shell","input","keyevent","22"); time.sleep(.3)
-    for _ in range(13): adb("shell","input","keyevent","20"); time.sleep(.18)
+    # Enter the content area perpendicular to the rail: START is on the
+    # left (RIGHT enters content); END is on the right (LEFT enters content).
+    entry_key = "22" if pos == "START" else "21"
+    adb("shell","input","keyevent",entry_key); time.sleep(.5)
+    # Wait for the Library list to actually receive focus, then advance until
+    # row 13 is observed. A fixed DOWN count from the tab itself is not valid:
+    # vertical rails consume DOWN/UP to move between tabs.
+    focused = False
+    for _ in range(20):
+        log = adb("logcat","-d","-s","NuviaDesignTvDemo:I","*:S").stdout
+        Path(f"artifacts/tv-rail-{pos.lower()}-focus.txt").write_text(log)
+        matches = re.findall(r"viewport_focus tab=library;item=([^;]+);row=(\\d+)",log)
+        if matches and matches[-1] == ("library-item-13","12"):
+            focused = True
+            break
+        adb("shell","input","keyevent","20"); time.sleep(.2)
+    if not focused:
+        raise SystemExit(f"{pos}: D-pad did not reach Library row 13 after entering content with key {entry_key}; log={log}")
     tap(disc); tap(lib); time.sleep(.8)
     log=adb("logcat","-d","-s","NuviaDesignTvDemo:I","*:S").stdout
     saved=re.findall(r"viewport_saved tab=library;reason=tab_change;item=([^;]+);index=(\d+);offset=(\d+)",log)
