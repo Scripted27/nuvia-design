@@ -1,6 +1,5 @@
 package io.nuvia.design.ui
 
-import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.foundation.background
@@ -23,12 +22,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import io.nuvia.design.core.MenuBackdropMode
 import io.nuvia.design.core.MenuPlacement
 import io.nuvia.design.core.MenuPresentationTokens
+import io.nuvia.design.core.resolve
 
 /**
  * A real Android window-backed menu. On Android 12+ the platform blurs the actual
@@ -137,7 +138,7 @@ fun EngineMenuContrastText(
         text = text,
         modifier = modifier,
         color = Color(resolved.toInt()),
-        fontSize = fontSizeSp.dp.value.sp,
+        fontSize = fontSizeSp.sp,
         fontWeight = androidx.compose.ui.text.font.FontWeight(fontWeight),
     )
 }
