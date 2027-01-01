@@ -601,7 +601,20 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?, initialPlacement: TabBarPlaceme
                             navigation = next
                         },
                         policy = TabFocusPolicy.FOCUS_SELECT,
-                        modifier = Modifier.width(180.dp).fillMaxHeight(),
+                        modifier = Modifier.width(180.dp).fillMaxHeight().onKeyEvent { event ->
+                            if (
+                                initialPlacement == TabBarPlacement.END &&
+                                event.type == KeyEventType.KeyDown &&
+                                event.key == Key.DirectionLeft
+                            ) {
+                                val itemId = "${selected.id}-item-1"
+                                val accepted = itemFocusRequesters[itemId]?.requestFocus() ?: false
+                                Log.i(TAG, "vertical_rail_content_focus_request placement=END;item=$itemId;accepted=$accepted")
+                                accepted
+                            } else {
+                                false
+                            }
+                        },
                         colors = EngineTabBarDefaults.colors(
                             selectedContainer = Accent.copy(alpha = 0.18f),
                             focusedContainer = Accent.copy(alpha = 0.18f),
