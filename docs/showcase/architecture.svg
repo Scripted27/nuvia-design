@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="510" viewBox="0 0 1000 510" role="img" aria-labelledby="t"><title id="t">Les démos Android et Android TV utilisent les composants Compose et les contrats Kotlin du moteur.</title>
+<rect width="1000" height="510" rx="26" fill="#10132b"/>
+<g font-family="DejaVu Sans,sans-serif" text-anchor="middle" fill="#faf7ff">
+<path d="M266 112V155H734V112M500 155V187M500 314V357" stroke="#fdad98" stroke-width="5" fill="none"/>
+<rect x="54" y="35" width="424" height="84" rx="19" fill="#363557"/><text x="266" y="91" font-size="38" font-weight="bold">Android</text><rect x="522" y="35" width="424" height="84" rx="19" fill="#363557"/><text x="734" y="91" font-size="38" font-weight="bold">Android TV</text>
+<rect x="54" y="187" width="892" height="122" rx="19" fill="#202943"/><text x="500" y="238" font-size="39" font-weight="bold" fill="#ffc48c">engine-ui</text><text x="500" y="282" font-size="33">Composants Compose · Thèmes · Focus</text><rect x="54" y="355" width="892" height="122" rx="19" fill="#322244"/><text x="500" y="406" font-size="39" font-weight="bold" fill="#ffc48c">engine-core</text><text x="500" y="450" font-size="33">Contrats Kotlin · États · Capacités</text></g></svg>
