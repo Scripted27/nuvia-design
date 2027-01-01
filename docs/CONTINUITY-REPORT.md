@@ -186,3 +186,97 @@ PR #3 reste draft et non fusionnée. `main` reste `812255faeb2f6c3832fbbb051b122
 - **Performances matérielles :** les chiffres SwiftShader restent des mesures d'émulateur et ne valident pas une box/TV/projecteur.
 
 Aucune validation matérielle n'est inventée. Aucun test ou seuil n'est retiré/affaibli. Aucun changement de licence, achat, commit main ou fusion PR.
+
+
+## Mise à jour maître — 1er janvier 2027, après intégration de la recherche profonde d'Imad
+
+### État GitHub exact du code validé avant cette mise à jour documentaire
+
+- Dépôt : `Scripted27/nuvia-design`.
+- Branche : `feat/core-contracts-prototype`.
+- Commit de code et de conception vérifié : `86db21524cdc6aae804ba08525fe6cee4496244a`.
+- PR #3 : ouverte, draft, non fusionnée.
+- `main` : `812255faeb2f6c3832fbbb051b122ea5e5fe00b2`, inchangée.
+- Push run `53117290049` : SUCCESS ; job `164484444602`, étapes 1–13 vertes.
+- Pull request run `53117294616` : SUCCESS ; job `164484359133`, étapes 1–13 vertes.
+- Étape 9 core/UI/Compose, étape 10 APK release, étape 11 AOSP API 35, étape 12 Android TV API 36/D-pad et étape 13 upload artefacts : SUCCESS dans les deux événements.
+- Un run PR intermédiaire `53116898282` avait échoué au test `physicalFamilyDetectionRequiresProviderOrPhysicalTestEvidence` : son fixture attendait l'expiration sans date d'expiration. Le correctif `86db215` donne explicitement `validUntil=1_500 ms` au fixture. Aucune assertion, aucun test et aucun seuil n'ont été supprimés ou assouplis. Les deux runs du SHA final sont verts.
+- Fichiers de code du lot A : `engine-core/src/main/kotlin/io/nuvia/design/core/DeviceCapabilityProfile.kt`, `engine-core/src/test/kotlin/io/nuvia/design/core/DeviceCapabilityProfileTest.kt`.
+- Fichiers de conception : `docs/ARCHITECTURE.md` §12.9–12.11 et `docs/ROADMAP.md` lots A/A2 et transversaux.
+- Audit d'indépendance dans l'artefact : engine-core 26 sources, engine-ui 17, demo-android 2, demo-tv 4 ; dépendances engine-core=[], engine-ui→engine-core, chaque démo→engine-core+engine-ui ; 0 finding ; aucun namespace Nuvia dans le moteur/démos.
+
+### Artefacts et APK mesurés sur le SHA 86db215
+
+- Push artefact `compose-demo-evidence` : ID `18393248122`, 30 495 172 octets (≈29,06 MiB).
+- PR artefact `compose-demo-evidence` : ID `18393376026`, 30 583 976 octets (≈29,14 MiB).
+- APK `demo-tv-release-unsigned.apk` : 1 317 099 octets (≈1,26 MiB), SHA-256 push `a93e572c1d9cc27d88f62fbfc73e524a5c555892040d1fa510286fc34d769ef8`. APK de démonstration non signé, pas l'APK universel de distribution ; il ne valide donc pas encore le budget final ~4 Mo.
+- APK debug démo Android : 13 278 285 octets ; APK debug démo TV : 13 181 793 octets.
+- Captures : mobile 1280×720, 247 160 octets ; TV 1920×1080, 585 479 octets.
+- Démarrage démo mobile API 35 : 2 307 ms ; PSS 78 403 KB ; RSS 200 368 KB.
+- Démarrage démo TV API 36 : 4 866,58 ms ; PSS 77 536 KB ; RSS 112 880 KB ; SwapPss 36 633 KB.
+- Preuve D-pad : placement START, rail à x=184 ; END, rail à x=1488 ; dans les deux cas focus/descente jusqu'à `library-item-13`, index 12, offset 591 dans le proof rail ; restauration de viewport séparée `first_visible_index=12`, offset 214 px, `away_and_back=true`, `focus_and_scroll_restored=true`.
+- Renderer benchmark : Android TV API 36 emulator, SwiftShader logiciel. Push : 480 événements D-pad / 167,9 s, 1 782 frames, 1 733 janky (97,25 %), p50/p90/p95 73/109/133 ms, 73 frames de haute latence d'entrée. PR : 480 événements / 161,8 s, 2 138 frames, 2 060 janky (96,35 %), p50/p90/p95 65/101/117 ms, 125 frames de haute latence. Percentiles GPU invalides (bucket overflow 4 950 ms). Ce benchmark est **très mauvais** malgré le succès du smoke D-pad ; il reste un défaut prioritaire, pas un résultat de performance acceptable et pas une mesure GPU matérielle.
+
+### Lot A réellement codé sur ce SHA
+
+Dans `DeviceCapabilityProfile.kt` :
+- `PhysicalDeviceKind` : BOX_OR_HDMI_STICK, TELEVISION, OPERATOR_STB, PROJECTOR, UNKNOWN.
+- `PhysicalDeviceSelection` : AUTOMATIC, BOX_OR_HDMI_STICK, TELEVISION, OPERATOR_STB, PROJECTOR.
+- `PhysicalDeviceDetection` n'accepte un type exact que si la provenance est PROVIDER_CONFIRMED ou PHYSICAL_TEST. Les signaux SYSTEM_API, PACKAGE_HINT ou Leanback ne suffisent donc pas à établir une famille physique exacte.
+- Le choix utilisateur est stocké séparément de la détection ; il est versionné, peut être modifié dans les réglages par nouvel instantané et peut être effacé pour revenir à la détection sans écraser sa preuve.
+- En AUTOMATIC, l'absence de preuve exacte reste UNKNOWN.
+- Les tests JVM couvrent le non-classement par indices, les sources de preuve autorisées, la sélection explicite, le changement de sélection et le retour en automatique.
+- La persistance réelle de ce choix dans le stockage de l'application hôte, l'écran premier lancement et le parcours de réglages restent à implémenter.
+
+### Précisions normatives issues de la recherche profonde d'Imad
+
+- Aucun API Android public général ne distingue exactement box/clé HDMI, téléviseur intégré, STB opérateur et projecteur. Le CDD caractérise la catégorie Android TV, pas cette famille physique exacte.
+- Les états de connexion écran INTEGRATED/DIRECT/TRANSITIVE/UNKNOWN, le nom et l'EDID sont des indices de topologie seulement ; ils peuvent manquer, être inconnus ou décrire un intermédiaire. Ils ne prouvent pas TV contre projecteur ou box contre STB.
+- HDMI-CEC est privilégié ; son rôle source/écran ne doit pas être supposé accessible à un lanceur tiers.
+- TV Input Framework prouve uniquement les entrées/capacités réellement exposées ; il ne prouve pas la famille physique. Tuner complet, scan chaînes, EPG complet, accès conditionnel opérateur, réglages panneau et réglages optiques exigent API publique/autorisation OEM ou opérateur vérifiée.
+- Cache de capacités à invalider sur changement d'écran/topologie, d'entrées TV et de sorties audio. L'observation Android appartient à l'hôte ; engine-core demeure Kotlin/JVM pur.
+- UI : capacité prouvée = action disponible ; capacité demandée mais inconnue/absente et pertinente = explication d'indisponibilité ; fonction sans pertinence pour le type choisi = masquée complètement. Live reste absent de toute l'interface BOX.
+- Choix physique au premier lancement parmi BOX_OR_HDMI_STICK, TELEVISION, OPERATOR_STB, PROJECTOR ou AUTOMATIC ; choix modifiable ensuite sans réinstallation ni perte de données.
+- Plateforme logicielle indépendante : Android TV/Google TV certifié, AOSP non certifié, fork Fire OS, niveau opérateur, UNKNOWN. Fire TV non identifiée ; aucune promesse HOME.
+- TDSystems K58DLJ12US : Realtek, Android 9 AOSP non certifié, lanceur Zeasn, services HDMI/AV/TNT/analogique rapportés par Imad ; la carte de 101 paquets ne doit pas être traitée comme preuve d'accès API tiers. Aucun paquet MediaTek, Homwee, Changhong, dangni ou dundas pour cette télévision.
+- MiBox : Xiaomi TV Box S 3e génération Android 14/Google TV ; le problème HOME demeure distinct du rôle HOME déclaré.
+- Projecteur : adaptateur extensible focus/autofocus, keystone manuel/auto, zoom, alignement, couleur du mur, mode jeu/faible latence, EDID, 3D, protection oculaire, batterie ; aucun accès optique promis sans API constructeur prouvée ; aucun projecteur réel testé.
+- Live : moteur d'entrée physique pilotant le service public/OEM, moteur réseau décodant les flux IP ; jamais de décodage applicatif direct du signal HDMI/AV/TNT. Entrées dynamiques, noms natifs et noms CEC uniquement s'ils sont exposés. Session unique/propriétaire unique ; ACK de libération vérifiable avant plein écran, changement onglet, HOME et reprise ; dernière entrée/chaîne seulement après validation ; perte de signal/absence/débranchement = héros éditorial + badge, jamais aperçu noir.
+- Héros Live fenêtré remplace le héros de l'accueil TV uniquement sur choix explicite ; les autres onglets gardent leur Hero éditorial films/séries/autres. Sur projecteur, Live uniquement si entrée réelle prouvée ; sur BOX, option complètement absente.
+- Leanback reste facultatif dans le manifeste pour ne pas exclure AOSP non certifié ; un seul APK universel avec profils/modules internes ; queries package précises, jamais accès large aux applications.
+- Mise à jour automatique intégrée, profil enfant, hors ligne, flou/transparence continus et budgets de performance mesurés sont des exigences transversales ajoutées à la file.
+- Versions de bibliothèques vérifiées dans les dépôts officiels avant épinglage. Pas de contraintes Play Store/AAB ou pages mémoire 16 Ko importées sans pertinence concrète pour notre APK universel sideloadé ~4 Mo.
+
+### Ordre de reprise révisé
+
+0. Conserver les preuves D-pad START/END vertes, mais traiter le benchmark SwiftShader 96–97 % janky comme défaut de performance à diagnostiquer sans seuil relevé.
+1. Terminer Lot A : tests complémentaires, persistance hôte de la sélection, changement de type sans perte de bibliothèque/historique, migration et expiration.
+2. Lot A2 : contrat d'indice DisplayConnection/EDID sans classification abusive ; invalidation cache écran/entrée/audio ; politique UI PROVEN/ABSENT/UNKNOWN.
+3. Lot B : écran diagnostic/bootstrap avant toute logique conditionnelle ; manifest queries précis ; Leanback facultatif.
+4. Lot C BOX : MiBox, Live et menus physiques complètement absents ; héros éditorial ; HOME diagnostiqué séparément.
+5. Lot D PROJECTEUR : ProjectorControlAdapter et fallbacks ; pas de validation matérielle avant appareil réel.
+6. Lot E TV : discovery runtime, entrées/noms/CEC, menus accessibles, routage télécommande ; TDSystems Realtek uniquement.
+7. Lot F Live : moteurs physique/réseau, session exclusive, libération prouvée, persistance et repli.
+8. Lot G : héros Live d'accueil TV, héros éditorial des autres onglets et visibilité sémantique.
+9. Lots transversaux : update in-app, profil enfant, offline, thème/typo, flou/transparence, cache et budgets.
+10. Lot H : canevas 960×540 dp/safe areas mesurés, APK universel ≤ cible ~4 Mo, tests, captures, mesures et validation physique MiBox/TDSystems ; projecteur et Fire TV restent non prouvés jusqu'aux appareils réels.
+
+### Défauts et états non résolus à conserver
+
+- Benchmark SwiftShader : 96,35–97,25 % janky, latence D-pad élevée, percentiles GPU invalides ; aucune optimisation ne peut être dite réussie sur la seule compilation.
+- Démarrage TV émulateur : 3,89–4,87 s dans ces deux runs ; mémoire TV PSS ~77,5–79,8 MB, RSS ~112,9–119,1 MB et SwapPss ~35–36,6 MB. Baseline émulateur uniquement.
+- Les preuves de rail START/END et de restauration viewport existent ; les cinq placements TOP/BOTTOM/START/END/FLOATING ne sont pas tous validés par captures/parcours complets.
+- Contrôles du panneau de personnalisation : tous les parcours interactifs de chaque curseur et champ n'ont pas encore leur preuve de test UI.
+- Flou natif/fallback : intégration et probes API36 déjà documentés ; validation visuelle matérielle absente.
+- Thème persistant nommé (enregistrer/renommer/dupliquer/restaurer) reste contrat côté hôte.
+- Aucun APK universel final de distribution n'est prouvé ; l'APK mesuré ici est une démo TV non signée.
+- MiBox physique : aucun essai réel du profil BOX, masquage Live et priorité HOME.
+- TDSystems physique : la cible est identifiée, mais l'accès tiers réel aux menus, fonctions de télécommande, entrées exactes, CEC, TV Input Framework et preview Live reste à sonder.
+- Projecteur : pas d'appareil réel, toutes capacités optiques inconnues.
+- Fire TV : modèle/version Fire OS inconnus ; aucune compatibilité HOME promise.
+- Live matériel HDMI/TNT : aucun accès tiers, aperçu, chaîne ou libération session n'est déclaré prouvé.
+- Les 42 groupes de sources Gemini n'ont pas été audités individuellement ; la recherche profonde d'Imad est intégrée comme spécification de conception, les API OEM restant à démontrer sur les appareils.
+
+### Gouvernance
+
+PR #3 reste draft/non fusionnée. Main demeure `812255faeb2f6c3832fbbb051b122ea5e5fe00b2`. Pas de commit main, pas de force-push, pas de licence modifiée, pas d'achat, pas de seuil relevé, pas de test supprimé/affaibli, pas de validation physique inventée.
