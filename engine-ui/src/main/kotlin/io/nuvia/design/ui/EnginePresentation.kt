@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -47,6 +48,7 @@ fun EngineTabPresentationSurface(
             TabBarPlacement.END -> Alignment.CenterEnd
             TabBarPlacement.FLOATING -> Alignment.TopEnd
         }
+        CompositionLocalProvider(LocalEngineTabVertical provides (tokens.placement == TabBarPlacement.START || tokens.placement == TabBarPlacement.END)) {
         Box(
             Modifier.align(alignment)
                 .offset(tokens.offsetXDp.dp, tokens.offsetYDp.dp)
@@ -58,6 +60,7 @@ fun EngineTabPresentationSurface(
                 .border(tokens.borderWidthDp.dp, Color(tokens.borderArgb.toInt()), RoundedCornerShape(tokens.cornerRadiusDp.dp)),
             content = content,
         )
+        }
     }
 }
 

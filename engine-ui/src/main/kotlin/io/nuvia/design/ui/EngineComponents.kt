@@ -10,6 +10,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import io.nuvia.design.core.HeroAction
 import io.nuvia.design.core.HeroItem
 import io.nuvia.design.core.HeroScrollPolicy
@@ -83,6 +84,7 @@ import io.nuvia.design.core.reduceTabNavigation
 
 private val LocalEngineTypographyCustomization = staticCompositionLocalOf { TypographyCustomizationTokens() }
 private val LocalEngineAppearance = staticCompositionLocalOf { ThemeAppearanceTokens() }
+internal val LocalEngineTabVertical = staticCompositionLocalOf { false }
 
 /** Shared Compose theme adapter for Android mobile and Android TV. */
 @Composable
@@ -224,6 +226,7 @@ fun EngineTabBar(
     selectedTabFocusRequester: FocusRequester? = null,
     onTabFocus: (String) -> Unit = {},
 ) {
+    val vertical = LocalEngineTabVertical.current
     val requesters = remember(tabs) { tabs.map { FocusRequester() } }
     val navigationTabs = remember(tabs) { tabs.map { TabNavigationEntry(it.id, it.enabled) } }
     LaunchedEffect(requestInitialFocus, requesters, selectedTabFocusRequester) {
@@ -232,11 +235,9 @@ fun EngineTabBar(
         }
     }
 
-    Row(
+    Layout(
         modifier = modifier.focusGroup(),
-        horizontalArrangement = Arrangement.spacedBy(itemSpacing),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+        content = {
         tabs.forEachIndexed { index, tab ->
             val focused = navigation.focusedTabId == tab.id
             val selected = navigation.selectedTabId == tab.id
@@ -244,7 +245,34 @@ fun EngineTabBar(
                 selected -> colors.selectedContainer
                 focused -> colors.focusedContainer
                 else -> colors.container
+                },
+    ) { measurables, constraints ->
+        val gap = itemSpacing.roundToPx()
+        val placeables = if (vertical) {
+            measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0, maxHeight = constraints.maxHeight)) }
+        } else {
+            measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = constraints.maxWidth)) }
+        }
+        val width = if (vertical) placeables.maxOfOrNull { it.width } ?: 0
+            else (placeables.sumOf { it.width } + gap * (placeables.size - 1).coerceAtLeast(0))
+        val height = if (vertical) (placeables.sumOf { it.height } + gap * (placeables.size - 1).coerceAtLeast(0))
+            else placeables.maxOfOrNull { it.height } ?: 0
+        layout(
+            width = constraints.constrainWidth(width),
+            height = constraints.constrainHeight(height),
+        ) {
+            var cursor = 0
+            placeables.forEach { placeable ->
+                if (vertical) {
+                    placeable.placeRelative(x = 0, y = cursor)
+                    cursor += placeable.height + gap
+                } else {
+                    placeable.placeRelative(x = cursor, y = 0)
+                    cursor += placeable.width + gap
+                }
             }
+        }
+    }
             Box(
                 Modifier
                     .focusRequester(
@@ -268,12 +296,12 @@ fun EngineTabBar(
                     }
                     .onKeyEvent { event ->
                         when {
-                            event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight -> {
+                            event.type == KeyEventType.KeyDown && event.key == if (vertical) Key.DirectionDown else Key.DirectionRight -> {
                                 val nextIndex = (index + 1 until tabs.size).firstOrNull { tabs[it].enabled }
                                 if (nextIndex != null) requesters[nextIndex].requestFocus()
                                 nextIndex != null
                             }
-                            event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft -> {
+                            event.type == KeyEventType.KeyDown && event.key == if (vertical) Key.DirectionUp else Key.DirectionLeft -> {
                                 val previousIndex = (index - 1 downTo 0).firstOrNull { tabs[it].enabled }
                                 if (previousIndex != null) requesters[previousIndex].requestFocus()
                                 previousIndex != null
