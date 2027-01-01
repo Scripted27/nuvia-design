@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -52,7 +53,16 @@ import io.nuvia.design.core.resolve
 import io.nuvia.design.ui.EnginePanel
 import io.nuvia.design.core.TabBarPlacement
 import io.nuvia.design.core.TabPresentationTokens
+import io.nuvia.design.core.ColorPalettes
+import io.nuvia.design.core.ThemeAppearanceTokens
+import io.nuvia.design.core.TypographyCustomizationTokens
+import io.nuvia.design.core.MenuBackdropMode
+import io.nuvia.design.core.MenuPlacement
+import io.nuvia.design.core.MenuPresentationTokens
+import io.nuvia.design.core.VisualTokens
 import io.nuvia.design.ui.EngineTabPresentationSurface
+import io.nuvia.design.ui.EngineCustomizationPanel
+import io.nuvia.design.ui.EngineBackdropMenuDialog
 import io.nuvia.design.ui.EngineTab
 import io.nuvia.design.ui.EngineTabBar
 import io.nuvia.design.ui.EngineTheme
@@ -75,6 +85,12 @@ private fun EngineDemoApp() {
     var iconSize by remember { mutableFloatStateOf(40f) }
     var corner by remember { mutableFloatStateOf(26f) }
     var theme by remember { mutableStateOf(ThemeMode.DARK) }
+    var appearance by remember { mutableStateOf(ThemeAppearanceTokens()) }
+    var palette by remember { mutableStateOf(ColorPalettes.dark) }
+    var typography by remember { mutableStateOf(TypographyCustomizationTokens()) }
+    var tabPresentation by remember { mutableStateOf(TabPresentationTokens()) }
+    var menuPresentation by remember { mutableStateOf(MenuPresentationTokens()) }
+    var showBackdropMenu by remember { mutableStateOf(false) }
     val tabs = remember {
         listOf(
             EngineTab("home", "Accueil"),
@@ -113,7 +129,15 @@ private fun EngineDemoApp() {
         ThemeMode.SYSTEM -> null
     }
 
-    EngineTheme(tokens = tokens, colorScheme = colorScheme) {
+    EngineTheme(
+        tokens = tokens,
+        visualTokens = VisualTokens(
+            lightColors = if (theme == ThemeMode.LIGHT) palette else ColorPalettes.light,
+            darkColors = if (theme == ThemeMode.DARK) palette else ColorPalettes.dark,
+        ),
+        appearance = appearance,
+        typographyCustomization = typography,
+    ) {
         BoxWithConstraints(
             Modifier.fillMaxSize()
                 .background(Brush.linearGradient(listOf(Ink, Color(0xFF101D32), Color(0xFF17283C))))
@@ -140,12 +164,7 @@ private fun EngineDemoApp() {
                 }
                 Spacer(Modifier.height(26.dp))
                 EngineTabPresentationSurface(
-                    tokens = TabPresentationTokens(
-                        placement = TabBarPlacement.TOP,
-                        backgroundArgb = 0xE6121D30L,
-                        backgroundOpacity = 0.94f,
-                        cornerRadiusDp = 18f,
-                    ),
+                    tokens = tabPresentation,
                     modifier = Modifier.fillMaxWidth().height(64.dp),
                 ) {
                     EngineTabBar(
@@ -224,6 +243,24 @@ private fun EngineDemoApp() {
                             color = Muted,
                         )
                         Text("Onglet sélectionné : $selectedLabel", color = Color.White)
+                        EngineCustomizationPanel(
+                            appearance = appearance, onAppearanceChange = { appearance = it },
+                            palette = palette, onPaletteChange = { palette = it },
+                            typography = typography, onTypographyChange = { typography = it },
+                            tabs = tabPresentation, onTabsChange = { tabPresentation = it },
+                            menu = menuPresentation, onMenuChange = { menuPresentation = it },
+                        )
+                        Button(onClick = { showBackdropMenu = true }) { Text("Ouvrir menu flouté") }
+                        EngineBackdropMenuDialog(
+                            visible = showBackdropMenu, tokens = menuPresentation,
+                            onDismissRequest = { showBackdropMenu = false },
+                        ) {
+                            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("Menu avec flou arrière natif", color = Color.White, fontWeight = FontWeight.Bold)
+                                Text("Les contrôles restent nets.", color = Color.White)
+                                Button(onClick = { showBackdropMenu = false }) { Text("Fermer") }
+                            }
+                        }
                     }
                 }
                 Spacer(Modifier.height(12.dp))

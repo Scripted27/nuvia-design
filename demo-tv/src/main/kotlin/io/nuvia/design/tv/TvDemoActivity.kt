@@ -65,6 +65,9 @@ import io.nuvia.design.core.MenuTokens
 import io.nuvia.design.core.MenuBackdropMode
 import io.nuvia.design.core.MenuPlacement
 import io.nuvia.design.core.MenuPresentationTokens
+import io.nuvia.design.core.ColorPalettes
+import io.nuvia.design.core.ThemeAppearanceTokens
+import io.nuvia.design.core.VisualTokens
 import io.nuvia.design.core.TabBarPlacement
 import io.nuvia.design.core.TabPresentationTokens
 import io.nuvia.design.core.RenderCapabilities
@@ -79,6 +82,7 @@ import io.nuvia.design.core.resolve
 import io.nuvia.design.ui.EnginePanel
 import io.nuvia.design.ui.EngineBackdropMenuDialog
 import io.nuvia.design.ui.EngineMenuContrastText
+import io.nuvia.design.ui.EngineCustomizationPanel
 import io.nuvia.design.ui.EngineTabPresentationSurface
 import io.nuvia.design.ui.EngineTab
 import io.nuvia.design.ui.EngineTabBar
@@ -164,6 +168,11 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?) {
     }
     var tabBarHasFocus by remember { mutableStateOf(false) }
     var showBackdropMenu by remember { mutableStateOf(false) }
+    var appearance by remember { mutableStateOf(ThemeAppearanceTokens(blurRadiusDp = 22f, materialOpacity = 0.88f)) }
+    var palette by remember { mutableStateOf(ColorPalettes.dark) }
+    var typography by remember { mutableStateOf(TypographyCustomizationTokens(fontFamilyId = "sans-serif-condensed", textColorArgb = 0xFFB2C0D2L, fontWeight = 500, fontSizeSp = 16f)) }
+    var tabPresentation by remember { mutableStateOf(TabPresentationTokens(placement = TabBarPlacement.TOP, backgroundArgb = 0xE6142238L, backgroundOpacity = 0.94f, cornerRadiusDp = 18f, borderArgb = 0xFF40536BL, borderWidthDp = 1f)) }
+    var menuPresentation by remember { mutableStateOf(MenuPresentationTokens(placement = MenuPlacement.FLOATING, backdropMode = MenuBackdropMode.BLURRED_PREVIEW, surfaceArgb = 0xEE142238L, surfaceOpacity = 0.88f, blurRadiusDp = 22f, widthDp = 460f, cornerRadiusDp = 24f, borderArgb = 0xFF78D7C2L)) }
     val selected = tabs.firstOrNull { it.id == navigation.selectedTabId } ?: tabs.first()
     val listStates = remember {
         tabs.associate { it.id to LazyListState() }
@@ -249,19 +258,9 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?) {
 
     EngineTheme(
         tokens = tokens,
-        colorScheme = darkColorScheme(
-            background = Ink,
-            surface = Panel,
-            primary = Accent,
-            onBackground = Color.White,
-            onSurface = Color.White,
-        ),
-        typographyCustomization = TypographyCustomizationTokens(
-            fontFamilyId = "sans-serif-condensed",
-            textColorArgb = 0xFFB2C0D2L,
-            fontWeight = 500,
-            fontSizeSp = 16f,
-        ),
+        visualTokens = VisualTokens(lightColors = palette, darkColors = palette),
+        appearance = appearance,
+        typographyCustomization = typography,
     ) {
         Box(
             Modifier.fillMaxSize()
@@ -332,14 +331,7 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?) {
                 )
 
                 EngineTabPresentationSurface(
-                    tokens = TabPresentationTokens(
-                        placement = TabBarPlacement.TOP,
-                        backgroundArgb = 0xE6142238L,
-                        backgroundOpacity = 0.94f,
-                        cornerRadiusDp = 18f,
-                        borderArgb = 0xFF40536BL,
-                        borderWidthDp = 1f,
-                    ),
+                    tokens = tabPresentation,
                     modifier = Modifier.fillMaxWidth().height(68.dp),
                 ) {
                     EngineTabBar(
@@ -502,7 +494,13 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?) {
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(24.dp),
                     ) {
                         Text("CONTRATS MOTEUR", color = Accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        PresentationCustomizationShowcase()
+                        EngineCustomizationPanel(
+                            appearance = appearance, onAppearanceChange = { appearance = it },
+                            palette = palette, onPaletteChange = { palette = it },
+                            typography = typography, onTypographyChange = { typography = it },
+                            tabs = tabPresentation, onTabsChange = { tabPresentation = it },
+                            menu = menuPresentation, onMenuChange = { menuPresentation = it },
+                        )
                         Text("TYPOGRAPHIE LIBRE — aperçu réel", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         EngineText(
                             "Serif • bleu • gras • 20 sp",
@@ -544,16 +542,7 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?) {
                         }
                         EngineBackdropMenuDialog(
                             visible = showBackdropMenu,
-                            tokens = MenuPresentationTokens(
-                                placement = MenuPlacement.FLOATING,
-                                backdropMode = MenuBackdropMode.BLURRED_PREVIEW,
-                                surfaceArgb = 0xEE142238L,
-                                surfaceOpacity = 0.88f,
-                                blurRadiusDp = 22f,
-                                widthDp = 460f,
-                                cornerRadiusDp = 24f,
-                                borderArgb = 0xFF78D7C2L,
-                            ),
+                            tokens = menuPresentation,
                             onDismissRequest = { showBackdropMenu = false },
                         ) {
                             Column(
@@ -562,14 +551,14 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?) {
                             ) {
                                 EngineMenuContrastText(
                                     text = "MENU FLOU NATIF — FENÊTRE ARRIÈRE",
-                                    finalOpaqueBackgroundArgb = 0xFF142238L,
+                                    finalOpaqueBackgroundArgb = (menuPresentation.surfaceArgb and 0x00FFFFFFL) or 0xFF000000L,
                                     requestedTextArgb = 0xFFFFFFFFL,
                                     fontSizeSp = 20f,
                                     fontWeight = 700,
                                 )
                                 EngineMenuContrastText(
                                     text = "Le flou porte sur le contenu derrière cette fenêtre. Les contrôles restent nets.",
-                                    finalOpaqueBackgroundArgb = 0xFF142238L,
+                                    finalOpaqueBackgroundArgb = (menuPresentation.surfaceArgb and 0x00FFFFFFL) or 0xFF000000L,
                                     requestedTextArgb = 0xFFB2C0D2L,
                                     fontSizeSp = 16f,
                                 )
