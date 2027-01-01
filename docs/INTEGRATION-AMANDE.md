@@ -121,3 +121,14 @@ Voir `docs/MEDIA-ADAPTATIF.md` : imports, signatures exactes
 `EngineMediaState` pilotés par l'hôte, `HeroBannerState` /
 `HeroBannerGallery` (anciennes façades `HeroBanner` dépréciées WARNING),
 exemple compilable `demo-tv/.../MediaIntegrationExample.kt`.
+
+## NUV-PIS-005 — moteur premium
+
+Voir `docs/MOTEUR-PREMIUM.md` : imports et signatures exactes
+`EngineMaterialSurface`, `EngineBackdrop` (slot hôte, aucun média chargé
+par le moteur), `EngineFocusFrame`, `EngineAnimatedVisibility`, profils
+REDUCED/BALANCED/ENRICHED/CUSTOM via le nouveau paramètre `renderProfile`
+de `EngineTheme`, `HeroBannerGallery(colors = HeroColorTokens())`.
+Exemple compilable multi-configurations :
+`demo-tv/.../PremiumShowcaseExample.kt`. Replis honnêtes : sans flou
+réel, matériau translucide puis solide, jamais un backdrop blur promis.

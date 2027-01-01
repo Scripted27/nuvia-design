@@ -81,6 +81,8 @@ import io.nuvia.design.core.TabNavigationEntry
 import io.nuvia.design.core.TabNavigationEvent
 import io.nuvia.design.core.TabNavigationState
 import io.nuvia.design.core.ThemeMode
+import io.nuvia.design.core.EngineRenderProfileTokens
+import io.nuvia.design.core.HeroColorTokens
 import io.nuvia.design.core.ThemeAppearanceTokens
 import io.nuvia.design.core.applyToColor
 import io.nuvia.design.core.reduceTabNavigation
@@ -97,6 +99,7 @@ fun EngineTheme(
     colorScheme: ColorScheme? = null,
     appearance: ThemeAppearanceTokens = ThemeAppearanceTokens(),
     typographyCustomization: TypographyCustomizationTokens = TypographyCustomizationTokens(),
+    renderProfile: EngineRenderProfileTokens = EngineRenderProfileTokens(),
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -117,6 +120,7 @@ fun EngineTheme(
     CompositionLocalProvider(
         LocalEngineTypographyCustomization provides typographyCustomization,
         LocalEngineAppearance provides appearance,
+        LocalEngineRenderProfile provides renderProfile,
     ) {
         MaterialTheme(
             colorScheme = resolvedScheme,
@@ -537,6 +541,7 @@ fun HeroBannerGallery(
     isActive: Boolean = true,
     onAction: (HeroAction) -> Unit = {},
     onActionFocusChanged: (HeroAction, Boolean) -> Unit = { _, _ -> },
+    colors: HeroColorTokens = HeroColorTokens(),
 ) {
     validateHeroBannerConfiguration(items.size, rotationIntervalMillis, crossfadeMillis, scrollFadeRangePx, minAlpha)
     var previousIndex by remember(items) { mutableIntStateOf(0) }
@@ -574,7 +579,7 @@ fun HeroBannerGallery(
                 Brush.verticalGradient(
                     0f to Color.Transparent,
                     0.55f to Color.Transparent,
-                    1f to Color.Black.copy(alpha = 0.92f),
+                    1f to Color(colors.scrimArgb).copy(alpha = 0.92f),
                 ),
             ),
         )
@@ -582,14 +587,14 @@ fun HeroBannerGallery(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 42.dp, vertical = 34.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(currentItem.title, color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+            Text(currentItem.title, color = Color(colors.contentArgb), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
             val metadata = buildList {
                 currentItem.metadata.subtitle?.let(::add)
                 currentItem.metadata.description?.let(::add)
                 addAll(currentItem.metadata.badges)
             }
             if (metadata.isNotEmpty()) {
-                Text(metadata.joinToString("  •  "), color = Color.White.copy(alpha = 0.86f), style = MaterialTheme.typography.bodyLarge)
+                Text(metadata.joinToString("  •  "), color = Color(colors.contentArgb).copy(alpha = 0.86f), style = MaterialTheme.typography.bodyLarge)
             }
             if (currentItem.actions.isNotEmpty()) {
                 Row(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

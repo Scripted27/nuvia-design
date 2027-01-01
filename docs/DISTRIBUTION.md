@@ -9,8 +9,8 @@ arbitrées par l'architecte : composite d'abord, AAR ensuite, Maven plus tard.
   groupe racine `io.nuvia`, aucune publication, aucune coordonnée Maven.
 - `engine-ui` expose en `api` : `:engine-core`, Compose foundation,
   material3, ui. En `implementation` : lifecycle-runtime-compose.
-  Le BOM Compose 2026.12.00 est en `implementation(platform(...))` :
-  un consommateur AAR devra donc déclarer son propre BOM/versions Compose.
+  Le BOM Compose 2026.12.00 est exposé en `api(platform(...))` depuis
+  NUV-PIS-005 (voir correction en fin de document).
 - Compile SDK 37.1, minSdk 24, Java 17, Kotlin/Compose 2.5.0, AGP 9.4.1.
 
 ## Voie 1 — build composite à révision exacte (immédiate)
@@ -37,8 +37,8 @@ aucune copie manuelle de sources ; le SHA moteur est journalisé en CI.
 - Plugin `maven-publish` par module, publication locale d'abord
   (`publishToMavenLocal`) pour vérifier POM, métadonnées Gradle module,
   dépendances transitives et notices de licences tierces (Apache 2.0).
-- Le BOM Compose et lifecycle doivent passer en contraintes explicites
-  du POM ou être documentés comme prérequis client ; trancher avant 1.0.
+- Le BOM Compose passe en contrainte explicite via `api(platform(...))`
+  (NUV-PIS-005) ; lifecycle reste à documenter comme prérequis client.
 - Politique : semver, changelog par version, aucune rupture de signature
   publique sans version majeure, façades dépréciées une version minimum.
 
@@ -71,3 +71,16 @@ Coordonnées retenues, inchangées : `io.nuvia:engine-core` (JAR) et
 `io.nuvia:engine-ui` (AAR), version unique alignée. Aucune publication
 dans ce lot ; `publishToMavenLocal` + client AAR seule restent les
 vérifications préalables listées plus haut.
+
+## Correction BOM appliquée (NUV-PIS-005, lot G)
+
+Le BOM Compose est désormais exposé par le moteur :
+`api(platform("androidx.compose:compose-bom:2026.12.00"))` dans
+`engine-ui/build.gradle.kts`. Les dépendances Compose exposées en `api`
+(foundation, material3, ui) arrivent donc avec des versions alignées chez
+le consommateur, en build composite comme en future AAR (contrainte POM).
+Vérification consommateur indépendant : `demo-tv` et `demo-android` ne
+déclarent plus leur propre BOM ; leur compilation CI prouve la propagation
+des versions depuis `:engine-ui` seul. Façades Hero dépréciées WARNING
+conservées. Aucun AAR/Maven publié dans ce lot ; `publishToMavenLocal` +
+client AAR seule restent les vérifications avant première publication.

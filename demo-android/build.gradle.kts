@@ -21,7 +21,8 @@ android {
 dependencies {
     implementation(project(":engine-core"))
     implementation(project(":engine-ui"))
-    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
+    // No Compose BOM here on purpose: versions must propagate from
+    // :engine-ui api(platform(...)) — consumer verification (NUV-PIS-005).
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui-tooling-preview")

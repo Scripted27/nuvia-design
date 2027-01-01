@@ -19,7 +19,9 @@ android {
 
 dependencies {
     api(project(":engine-core"))
-    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
+    // BOM exposed as api platform so AAR/composite consumers inherit aligned
+    // Compose versions from the engine (NUV-PIS-005, lot G).
+    api(platform("androidx.compose:compose-bom:2026.12.00"))
     api("androidx.compose.foundation:foundation")
     api("androidx.compose.material3:material3")
     api("androidx.compose.ui:ui")
