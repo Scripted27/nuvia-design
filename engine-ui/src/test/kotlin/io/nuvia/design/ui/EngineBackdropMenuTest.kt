@@ -2,6 +2,7 @@ package io.nuvia.design.ui
 
 import io.nuvia.design.core.contrastRatio
 import io.nuvia.design.core.resolveAccessibleTextColor
+import io.nuvia.design.core.resolve
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
