@@ -45,6 +45,8 @@ if [ "$INSTALLED" -ne 1 ]; then
   echo "APK installation failed after five attempts." >&2
   exit 1
 fi
+bash tools/probe-physical-selection.sh "$PACKAGE" "$ACTIVITY" artifacts/physical-selection-proof.txt
+adb logcat -c
 adb shell am force-stop "$PACKAGE" || true
 # Measure cold launch on the runner's monotonic clock, ending only when the
 # process, resumed activity and focused app window are all observable.
@@ -201,3 +203,4 @@ DEADLINE_LINE="$(grep -m1 '^Number Frame deadline missed:' artifacts/gfxinfo.txt
 } > artifacts/gfxinfo-summary.txt
 adb shell getprop ro.build.version.sdk > artifacts/api-level.txt
 echo "Demo launch, foreground, 1280x720 screenshot, startup timing, PSS and post-interaction gfxinfo checks passed."
+

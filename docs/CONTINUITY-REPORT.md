@@ -291,3 +291,16 @@ PR #3 reste draft/non fusionnée. Main demeure `812255faeb2f6c3832fbbb051b122ea5
 - Le nouvel incrément ajoute un format versionné de préférence physique (Kotlin pur), des tests de round-trip, de rejet des schémas inconnus et de changement non destructif du profil, ainsi qu'un stockage SharedPreferences privé dans chacun des deux hôtes de démonstration. Une sélection AUTOMATIC confirmée se distingue d'un premier lancement sans choix. Un format inconnu/corrompu est conservé sans écrasement.
 - Le stockage est séparé des données de bibliothèque/historique. Il reste à brancher les deux contrôleurs UI, puis à prouver le parcours premier lancement/réglages/redémarrage et la conservation des données hôte en exécution. Le Lot A n'est pas déclaré terminé.
 - La CI du nouvel incrément doit être vérifiée pour les deux événements du SHA exact avant toute suite. Aucune validation physique revendiquée.
+
+### Validation exacte du premier incrément stockage
+
+- SHA `7cfc71e1d064f216f3019573abf3e8256b0c726c` : push `53137033977` (job `164546122004`) et pull_request `53137038614` (job `164546135370`) SUCCESS ; étapes 1–13 vérifiées une par une.
+- Artefacts compose-demo-evidence : push `18401301480` (30,514166 Mo, SHA-256 `aa707cad47ae0bdaee0446ec5a673fd33b683e7e0bb5e2aa5b9e95117a209f9e`), PR `18401570570` (30,508474 Mo, SHA-256 `3df312d926b3b819c01d8b12e92c76dfae7f136d576f5ebfa28f613f4fb371d1`). Tailles décimales (1 Mo = 1 000 000 octets). Pas encore d'audit du contenu des ZIP de ce SHA.
+- Le stockage est compilé et les nouveaux tests JVM passent. Aucune mémoire de bibliothèque/historique réelle de l'application finale n'est prétendue validée.
+
+### Incrément suivant : choix premier lancement et réglages
+
+- Chacun des deux hôtes présente un dialogue de sélection explicite au premier lancement, puis un bouton dans Réglages pour modifier le choix. AUTOMATIC confirmé est persistant et ne transforme aucun indice en famille physique ; un schéma illisible reste intact.
+- Probe additionnel des deux smokes : sélection BOX, redémarrage, modification PROJECTEUR, redémarrage, retour AUTOMATIC/UNKNOWN, redémarrage. Vérification du record effectivement écrit et de deux fichiers fixtures indépendants (bibliothèque et historique). Le probe ne vide pas les données de l'application et ne contourne pas l'UI.
+- Le benchmark existant reste inchangé ; la mesure de démarrage à froid du processus intervient après le nouveau parcours d'onboarding, ce qui doit être signalé dans les comparaisons de startup.
+- Le probe doit réussir en CI API35 et API36 avant toute validation de ce parcours. Les fixtures ne sont pas la bibliothèque réelle de l'application de distribution. Aucun essai physique n'est revendiqué.

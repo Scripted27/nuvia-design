@@ -52,6 +52,7 @@ if [ "$INSTALL_SUCCESS" -ne 1 ]; then
   echo "TV APK install failed after five transport recovery attempts." >&2
   exit 1
 fi
+bash tools/probe-physical-selection.sh "$PACKAGE" "$PACKAGE/io.nuvia.design.tv.TvDemoActivity" artifacts/tv-physical-selection-proof.txt
 adb logcat -c
 adb shell am force-stop "$PACKAGE" || true
 timeout 45s adb shell pm list packages -3 > artifacts/tv-installed-packages.txt
@@ -421,3 +422,4 @@ if "viewport_focus tab=library;item=library-item-13;row=12" not in baseline_log:
     raise SystemExit("TV demo did not leave focus on Library row 13 for the sustained benchmark.")
 print("START/END geometry, vertical D-pad, viewport restore, backdrop capability and benchmark hand-off probes passed.")
 PY
+

@@ -68,9 +68,17 @@ import io.nuvia.design.ui.EngineTabBar
 import io.nuvia.design.ui.EngineTheme
 
 class MainActivity : ComponentActivity() {
+    private lateinit var physicalSelection: HostPhysicalSelectionController
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { EngineDemoApp() }
+        physicalSelection = HostPhysicalSelectionController(this)
+        setContent { EngineDemoApp(physicalSelection) }
+        physicalSelection.showFirstRunIfNeeded()
+    }
+
+    override fun onDestroy() {
+        if (::physicalSelection.isInitialized) physicalSelection.close()
+        super.onDestroy()
     }
 }
 
@@ -81,7 +89,7 @@ private val Accent = Color(0xFF78D7C2)
 private val Muted = Color(0xFF9BAAC0)
 
 @Composable
-private fun EngineDemoApp() {
+private fun EngineDemoApp(physicalSelection: HostPhysicalSelectionController) {
     var iconSize by remember { mutableFloatStateOf(40f) }
     var corner by remember { mutableFloatStateOf(26f) }
     var theme by remember { mutableStateOf(ThemeMode.DARK) }
@@ -196,6 +204,11 @@ private fun EngineDemoApp() {
                         Modifier.weight(1.15f).fillMaxHeight(),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
+                        if (navigation.selectedTabId == "settings") {
+                            Button(onClick = physicalSelection::showChooser) {
+                                Text("Type physique : ${physicalSelection.summary}")
+                            }
+                        }
                         Text(
                             "Un moteur. Des interfaces cohérentes.",
                             color = Color.White,
@@ -310,3 +323,4 @@ private fun FeatureCard(title: String, value: String, detail: String, modifier: 
         Text(detail, color = Muted)
     }
 }
+

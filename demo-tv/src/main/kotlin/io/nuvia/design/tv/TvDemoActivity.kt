@@ -119,6 +119,7 @@ private val Muted = Color(0xFFB2C0D2)
 
 class TvDemoActivity : ComponentActivity() {
     private lateinit var imagePipeline: AndroidImagePipeline
+    private lateinit var physicalSelection: HostPhysicalSelectionController
     private var fixtureBitmap by mutableStateOf<Bitmap?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -151,17 +152,20 @@ class TvDemoActivity : ComponentActivity() {
         val testShowBackdrop = intent.getBooleanExtra("nuvia.test.showBackdrop", false)
         val testForceOpaqueBackdrop = intent.getBooleanExtra("nuvia.test.forceOpaqueBackdrop", false)
         Log.i(TAG, "test_tab_placement requested=${requestedTestPlacement ?: "default"};effective=${testPlacement.name}")
-        setContent { TvDemoScreen(fixtureBitmap, testPlacement, testShowBackdrop, testForceOpaqueBackdrop) }
+        physicalSelection = HostPhysicalSelectionController(this)
+        setContent { TvDemoScreen(fixtureBitmap, testPlacement, testShowBackdrop, testForceOpaqueBackdrop, physicalSelection) }
+        physicalSelection.showFirstRunIfNeeded()
     }
 
     override fun onDestroy() {
+        if (::physicalSelection.isInitialized) physicalSelection.close()
         if (::imagePipeline.isInitialized) imagePipeline.close()
         super.onDestroy()
     }
 }
 
 @Composable
-private fun TvDemoScreen(fixtureBitmap: Bitmap?, initialPlacement: TabBarPlacement, showBackdropInitially: Boolean, forceOpaqueBackdrop: Boolean) {
+private fun TvDemoScreen(fixtureBitmap: Bitmap?, initialPlacement: TabBarPlacement, showBackdropInitially: Boolean, forceOpaqueBackdrop: Boolean, physicalSelection: HostPhysicalSelectionController) {
     val tabs = remember {
         listOf(
             EngineTab("home", "Accueil"),
@@ -540,6 +544,11 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?, initialPlacement: TabBarPlaceme
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(24.dp),
                     ) {
                         Text("CONTRATS MOTEUR", color = Accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        if (selected.id == "settings") {
+                            Button(onClick = physicalSelection::showChooser) {
+                                Text("Type physique : ${physicalSelection.summary}")
+                            }
+                        }
                         EngineCustomizationPanel(
                             appearance = appearance, onAppearanceChange = { appearance = it },
                             palette = palette, onPaletteChange = { palette = it },
@@ -667,3 +676,4 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?, initialPlacement: TabBarPlaceme
         }
     }
 }
+
