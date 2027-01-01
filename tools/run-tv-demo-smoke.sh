@@ -258,3 +258,66 @@ fi
 adb shell getprop ro.build.version.sdk > artifacts/tv-api-level.txt
 adb shell getprop ro.build.characteristics > artifacts/tv-build-characteristics.txt
 echo "Android TV Leanback launch, D-pad focus selection, 1920x1080 capture, PSS and gfxinfo checks passed."
+
+# Exercise both vertical placements, their D-pad axis and viewport retention.
+python3 - <<'PY'
+import re, subprocess, time, xml.etree.ElementTree as ET
+from pathlib import Path
+pkg="io.nuvia.design.demo.tv"; act="io.nuvia.design.tv.TvDemoActivity"
+def adb(*a): return subprocess.run(["adb",*a],check=True,text=True,capture_output=True,timeout=40)
+def launch(extra):
+    adb("shell","am","force-stop",pkg)
+    args=["shell","am","start","-n",f"{pkg}/{act}"]
+    for k,v in extra: args += ["--ez" if isinstance(v,bool) else "--es",k,str(v).lower() if isinstance(v,bool) else v]
+    adb(*args); time.sleep(3)
+def read_tabs(name):
+    adb("shell","uiautomator","dump","/sdcard/nuvia-window.xml")
+    xml=adb("shell","cat","/sdcard/nuvia-window.xml").stdout
+    Path(f"artifacts/{name}-hierarchy.xml").write_text(xml)
+    out={}
+    for n in ET.fromstring(xml).iter():
+        label=n.attrib.get("text") or n.attrib.get("content-desc")
+        if label in ("Bibliothèque","Découvrir"):
+            m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",n.attrib.get("bounds",""))
+            if m: out[label]=tuple(map(int,m.groups()))
+    if len(out)!=2: raise SystemExit(f"{name}: tab bounds unavailable {out}")
+    return out
+def tap(b):
+    l,t,r,bt=b; adb("shell","input","tap",str((l+r)//2),str((t+bt)//2)); time.sleep(.6)
+for pos in ("START","END"):
+    adb("logcat","-c"); launch([("nuvia.test.tabPlacement",pos)])
+    bounds=read_tabs("tv-rail-"+pos.lower())
+    lib,disc=bounds["Bibliothèque"],bounds["Découvrir"]
+    cx=lambda b:(b[0]+b[2])//2
+    cy=lambda b:(b[1]+b[3])//2
+    if abs(cx(lib)-cx(disc))>80 or cy(lib)>=cy(disc): raise SystemExit(f"{pos}: vertical alignment/order failed {bounds}")
+    if pos=="START" and max(lib[2],disc[2])>=960: raise SystemExit(f"START rail not left: {bounds}")
+    if pos=="END" and min(lib[0],disc[0])<=960: raise SystemExit(f"END rail not right: {bounds}")
+    adb("shell","input","keyevent","20"); time.sleep(.5)
+    log=adb("logcat","-d","-s","NuviaDesignTvDemo:I","*:S").stdout
+    Path(f"artifacts/tv-rail-{pos.lower()}-focus.txt").write_text(log)
+    if "focused_tab=library;selected_tab=library" not in log: raise SystemExit(f"{pos}: DOWN did not select Library")
+    adb("shell","input","keyevent","22"); time.sleep(.3)
+    for _ in range(13): adb("shell","input","keyevent","20"); time.sleep(.18)
+    tap(disc); tap(lib); time.sleep(.8)
+    log=adb("logcat","-d","-s","NuviaDesignTvDemo:I","*:S").stdout
+    saved=re.findall(r"viewport_saved tab=library;reason=tab_change;item=([^;]+);index=(\d+);offset=(\d+)",log)
+    restored=re.findall(r"viewport_restored tab=library;item=([^;]+);index=(\d+);offset=(\d+)",log)
+    if not saved or not restored or saved[-1]!=restored[-1] or saved[-1][0]!="library-item-13" or int(saved[-1][1])<=0:
+        raise SystemExit(f"{pos}: viewport mismatch saved={saved[-1:]}, restored={restored[-1:]}")
+    png=subprocess.run(["adb","exec-out","screencap","-p"],check=True,capture_output=True,timeout=30).stdout
+    Path(f"artifacts/tv-rail-{pos.lower()}.png").write_bytes(png)
+    Path(f"artifacts/tv-rail-{pos.lower()}-proof.txt").write_text(f"placement={pos}\ntabs={bounds}\nviewport={saved[-1]}\ndpad_down=library\n")
+# Native API 36 blur and an explicitly unavailable renderer exercise the opaque fallback.
+for mode,force in (("native",False),("fallback",True)):
+    adb("logcat","-c"); launch([("nuvia.test.showBackdrop",True),("nuvia.test.forceOpaqueBackdrop",force)])
+    time.sleep(1)
+    log=adb("logcat","-d","-s","NuviaDesignBackdrop:I","*:S").stdout
+    Path(f"artifacts/tv-backdrop-{mode}-logcat.txt").write_text(log)
+    expected="effective=BLURRED_PREVIEW" if not force else "effective=OPAQUE"
+    if expected not in log: raise SystemExit(f"{mode}: expected {expected}; got {log}")
+    png=subprocess.run(["adb","exec-out","screencap","-p"],check=True,capture_output=True,timeout=30).stdout
+    Path(f"artifacts/tv-backdrop-{mode}.png").write_bytes(png)
+    Path(f"artifacts/tv-backdrop-{mode}-proof.txt").write_text(f"api=36\nrequested=BLURRED_PREVIEW\n{expected}\nforced_unavailable={force}\n")
+print("START/END geometry, vertical D-pad, viewport restore and backdrop resolution probes passed.")
+PY
