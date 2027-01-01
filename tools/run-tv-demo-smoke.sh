@@ -345,10 +345,22 @@ for mode,force in (("native",False),("fallback",True)):
     time.sleep(1)
     log=adb("logcat","-d","-s","NuviaDesignBackdrop:I","*:S").stdout
     Path(f"artifacts/tv-backdrop-{mode}-logcat.txt").write_text(log)
-    expected="effective=BLURRED_PREVIEW" if not force else "effective=OPAQUE"
-    if expected not in log: raise SystemExit(f"{mode}: expected {expected}; got {log}")
+    capability=re.search(r"cross_window_blur_enabled=(true|false)",log)
+    if not capability: raise SystemExit(f"{mode}: runtime blur capability was not recorded; got {log}")
+    native_available=capability.group(1)=="true"
+    expected="effective=OPAQUE" if force or not native_available else "effective=BLURRED_PREVIEW"
+    if expected not in log: raise SystemExit(f"{mode}: expected {expected} for cross-window blur capability={native_available}; got {log}")
+    radius=re.search(r"radius_dp=([0-9.]+)",log)
+    if not radius: raise SystemExit(f"{mode}: effective blur radius was not recorded; got {log}")
+    radius_dp=float(radius.group(1))
+    if expected=="effective=BLURRED_PREVIEW" and radius_dp<=0:
+        raise SystemExit(f"{mode}: native blur resolved without a positive radius; got {log}")
+    if expected=="effective=OPAQUE" and radius_dp!=0:
+        raise SystemExit(f"{mode}: opaque fallback retained a blur radius; got {log}")
     png=subprocess.run(["adb","exec-out","screencap","-p"],check=True,capture_output=True,timeout=30).stdout
     Path(f"artifacts/tv-backdrop-{mode}.png").write_bytes(png)
-    Path(f"artifacts/tv-backdrop-{mode}-proof.txt").write_text(f"api=36\nrequested=BLURRED_PREVIEW\n{expected}\nforced_unavailable={force}\n")
+    Path(f"artifacts/tv-backdrop-{mode}-proof.txt").write_text(
+        f"api=36\nrequested=BLURRED_PREVIEW\ncross_window_blur_enabled={native_available}\n{expected}\nradius_dp={radius_dp}\nforced_unavailable={force}\n"
+    )
 print("START/END geometry, vertical D-pad, viewport restore and backdrop resolution probes passed.")
 PY
