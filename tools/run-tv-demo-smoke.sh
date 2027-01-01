@@ -280,7 +280,7 @@ def read_tabs(name,pos):
         for n in ET.fromstring(xml).iter():
             label=n.attrib.get("text") or n.attrib.get("content-desc")
             if label in ("Bibliothèque","Découvrir"):
-                m=re.fullmatch(r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]",n.attrib.get("bounds",""))
+                m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",n.attrib.get("bounds",""))
                 if m: out[label]=tuple(map(int,m.groups()))
         if len(out)==2:
             lib,disc=out["Bibliothèque"],out["Découvrir"]
