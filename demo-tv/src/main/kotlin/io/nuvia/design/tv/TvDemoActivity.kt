@@ -1,9 +1,11 @@
 package io.nuvia.design.tv
 
 import android.os.Bundle
+import android.graphics.Bitmap
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,11 +48,16 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.nuvia.design.core.DesignTokens
+import io.nuvia.design.core.ImageCacheKey
+import io.nuvia.design.core.ImageNetworkPolicy
+import io.nuvia.design.core.PrefetchState
 import io.nuvia.design.core.EffectFallback
 import io.nuvia.design.core.IconTokens
 import io.nuvia.design.core.MenuTokens
@@ -76,6 +83,7 @@ import io.nuvia.design.core.HeroItem
 import io.nuvia.design.core.HeroMetadata
 import io.nuvia.design.core.HeroMotionTokens
 import io.nuvia.design.ui.HeroBanner
+import io.nuvia.design.ui.AndroidImagePipeline
 import kotlinx.coroutines.launch
 
 private const val TAG = "NuviaDesignTvDemo"
@@ -97,14 +105,43 @@ private val Accent = Color(0xFF78D7C2)
 private val Muted = Color(0xFFB2C0D2)
 
 class TvDemoActivity : ComponentActivity() {
+    private lateinit var imagePipeline: AndroidImagePipeline
+    private var fixtureBitmap by mutableStateOf<Bitmap?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { TvDemoScreen() }
+        imagePipeline = AndroidImagePipeline(applicationContext)
+        val fixtureKey = ImageCacheKey(
+            uri = "android.resource://$packageName/drawable/hero_fixture",
+            targetWidthPx = 320,
+            targetHeightPx = 180,
+        )
+        imagePipeline.request(fixtureKey, ImageNetworkPolicy.LOCAL_ONLY).completion.whenComplete { state, failure ->
+            if (failure != null) {
+                Log.e(TAG, "image_pipeline_failed reason=${failure.javaClass.simpleName}")
+            } else if (state is PrefetchState.Ready) {
+                runOnUiThread {
+                    fixtureBitmap = state.value
+                    Log.i(
+                        TAG,
+                        "image_pipeline_ready width=${state.value.width};height=${state.value.height};decoded_bytes=${state.sizeBytes}",
+                    )
+                }
+            } else {
+                Log.w(TAG, "image_pipeline_not_ready state=${state.javaClass.simpleName}")
+            }
+        }
+        setContent { TvDemoScreen(fixtureBitmap) }
+    }
+
+    override fun onDestroy() {
+        if (::imagePipeline.isInitialized) imagePipeline.close()
+        super.onDestroy()
     }
 }
 
 @Composable
-private fun TvDemoScreen() {
+private fun TvDemoScreen(fixtureBitmap: Bitmap?) {
     val tabs = remember {
         listOf(
             EngineTab("home", "Accueil"),
@@ -266,11 +303,20 @@ private fun TvDemoScreen() {
                             "hero-art-2" -> listOf(Color(0xFF123C43), Color(0xFF287A75), Color(0xFFB8B56D))
                             else -> listOf(Color(0xFF34244E), Color(0xFF754B73), Color(0xFFC17A82))
                         }
-                        Box(artworkModifier.background(Brush.linearGradient(colors)), contentAlignment = Alignment.CenterEnd) {
-                            Box(Modifier.padding(end = 72.dp).width(180.dp).height(150.dp)
-                                .background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(28.dp)))
-                            Text("NUVIA  /  ORIGINALS", Modifier.align(Alignment.TopEnd).padding(24.dp),
-                                color = Color.White.copy(alpha = 0.82f), fontSize = 13.sp, fontWeight = FontWeight.Black)
+                        if (artwork.id == "hero-art-1" && fixtureBitmap != null) {
+                            Image(
+                                bitmap = fixtureBitmap.asImageBitmap(),
+                                contentDescription = artwork.description,
+                                modifier = artworkModifier,
+                                contentScale = ContentScale.Crop,
+                            )
+                        } else {
+                            Box(artworkModifier.background(Brush.linearGradient(colors)), contentAlignment = Alignment.CenterEnd) {
+                                Box(Modifier.padding(end = 72.dp).width(180.dp).height(150.dp)
+                                    .background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(28.dp)))
+                                Text("NUVIA  /  ORIGINALS", Modifier.align(Alignment.TopEnd).padding(24.dp),
+                                    color = Color.White.copy(alpha = 0.82f), fontSize = 13.sp, fontWeight = FontWeight.Black)
+                            }
                         }
                     },
                 )

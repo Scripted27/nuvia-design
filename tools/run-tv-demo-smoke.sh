@@ -99,6 +99,18 @@ printf 'pid=%s\n' "$PID" > artifacts/tv-process.txt
 printf '%s\n' "$FOREGROUND" > artifacts/tv-activity-state.txt
 printf '%s\n' "$WINDOW_FOCUSED" > artifacts/tv-window-focus.txt
 sleep 3
+IMAGE_PIPELINE_LOG=""
+for attempt in $(seq 1 40); do
+  IMAGE_PIPELINE_LOG="$(adb logcat -d -s NuviaDesignTvDemo:I '*:S' | grep -F 'image_pipeline_ready' | tail -n 1 || true)"
+  if [ -n "$IMAGE_PIPELINE_LOG" ]; then break; fi
+  sleep 0.25
+done
+if [ -z "$IMAGE_PIPELINE_LOG" ]; then
+  adb logcat -d -s NuviaDesignTvDemo:I '*:S' > artifacts/tv-image-pipeline-logcat.txt
+  echo "Android image pipeline did not publish the local Hero fixture." >&2
+  exit 1
+fi
+printf '%s\n' "$IMAGE_PIPELINE_LOG" > artifacts/tv-image-pipeline-proof.txt
 # Wait through two 5-second Hero intervals so timed artwork rotation is observable.
 sleep 11
 adb logcat -d -s NuviaDesignTvDemo:I '*:S' > artifacts/tv-hero-rotation-logcat.txt
