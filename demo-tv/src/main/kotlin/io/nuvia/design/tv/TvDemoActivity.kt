@@ -252,10 +252,21 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?, initialPlacement: TabBarPlaceme
     LaunchedEffect(pendingEndRailContentFocus, selected.id) {
         if (pendingEndRailContentFocus) {
             val listState = listStates.getValue(selected.id)
-            listState.scrollToItem(0)
-            withFrameNanos { }
+            // LazyColumn index 0 is the descriptive intro. Scroll to index 1 so
+            // the first actual content row is composed and its FocusRequester
+            // is attached before attempting the hand-off.
+            listState.scrollToItem(1)
             val itemId = "${selected.id}-item-1"
-            val requester = itemFocusRequesters[itemId]
+            var requester: FocusRequester? = null
+            // Composition/attachment can take more than one frame on TV. Wait
+            // for the keyed item to register, but keep the hand-off bounded.
+            for (attempt in 0 until 30) {
+                withFrameNanos { }
+                requester = itemFocusRequesters[itemId]
+                if (requester != null) break
+            }
+            // Allow the focus modifier to attach after registration.
+            if (requester != null) withFrameNanos { }
             val accepted = requester?.requestFocus() ?: false
             Log.i(
                 TAG,
