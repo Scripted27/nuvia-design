@@ -313,7 +313,7 @@ for pos in ("START","END"):
     for _ in range(20):
         log = adb("logcat","-d","-s","NuviaDesignTvDemo:I","*:S").stdout
         Path(f"artifacts/tv-rail-{pos.lower()}-focus.txt").write_text(log)
-        matches = re.findall(r"viewport_focus tab=library;item=([^;]+);row=(\\d+)",log)
+        matches = re.findall(r"viewport_focus tab=library;item=([^;]+);row=(\d+)",log)
         if matches and matches[-1] == ("library-item-13","12"):
             focused = True
             break
