@@ -238,122 +238,118 @@ fun EngineTabBar(
     Layout(
         modifier = modifier.focusGroup(),
         content = {
-        tabs.forEachIndexed { index, tab ->
-            val focused = navigation.focusedTabId == tab.id
-            val selected = navigation.selectedTabId == tab.id
-            val container = when {
-                selected -> colors.selectedContainer
-                focused -> colors.focusedContainer
-                else -> colors.container
-                },
+            tabs.forEachIndexed { index, tab ->
+                val focused = navigation.focusedTabId == tab.id
+                val selected = navigation.selectedTabId == tab.id
+                val container = when {
+                    selected -> colors.selectedContainer
+                    focused -> colors.focusedContainer
+                    else -> colors.container
+                }
+                Box(
+                    Modifier
+                        .focusRequester(
+                            if (selected && selectedTabFocusRequester != null) selectedTabFocusRequester
+                            else requesters[index],
+                        )
+                        .onFocusChanged { state ->
+                            if (state.isFocused && tab.enabled) {
+                                val next = reduceTabNavigation(
+                                    navigation,
+                                    TabNavigationEvent.Focus(tab.id),
+                                    policy,
+                                    navigationTabs,
+                                )
+                                if (next != navigation) onNavigationChange(next)
+                                onTabFocus(tab.id)
+                            }
+                        }
+                        .onKeyEvent { event ->
+                            when {
+                                event.type == KeyEventType.KeyDown &&
+                                    event.key == (if (vertical) Key.DirectionDown else Key.DirectionRight) -> {
+                                    val nextIndex = (index + 1 until tabs.size).firstOrNull { tabs[it].enabled }
+                                    if (nextIndex != null) requesters[nextIndex].requestFocus()
+                                    nextIndex != null
+                                }
+                                event.type == KeyEventType.KeyDown &&
+                                    event.key == (if (vertical) Key.DirectionUp else Key.DirectionLeft) -> {
+                                    val previousIndex = (index - 1 downTo 0).firstOrNull { tabs[it].enabled }
+                                    if (previousIndex != null) requesters[previousIndex].requestFocus()
+                                    previousIndex != null
+                                }
+                                event.type == KeyEventType.KeyUp &&
+                                    (event.key == Key.Enter || event.key == Key.DirectionCenter) -> {
+                                    val next = reduceTabNavigation(
+                                        navigation,
+                                        TabNavigationEvent.Activate(tab.id),
+                                        policy,
+                                        navigationTabs,
+                                    )
+                                    if (next != navigation) onNavigationChange(next)
+                                    true
+                                }
+                                else -> false
+                            }
+                        }
+                        .clickable(enabled = tab.enabled) {
+                            val next = reduceTabNavigation(
+                                navigation,
+                                TabNavigationEvent.Activate(tab.id),
+                                policy,
+                                navigationTabs,
+                            )
+                            if (next != navigation) onNavigationChange(next)
+                        }
+                        .focusable(enabled = tab.enabled)
+                        .clip(shape)
+                        .background(container)
+                        .border(
+                            width = if (focused) visualTokens.components.tabFocusedBorderWidthDp.dp
+                            else visualTokens.components.tabBorderWidthDp.dp,
+                            color = if (focused) colors.focusedBorder else colors.border,
+                            shape = shape,
+                        )
+                        .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+                ) {
+                    Text(
+                        text = tab.label,
+                        color = if (selected) colors.selectedContent else colors.content,
+                        fontSize = fontSize,
+                        fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium,
+                    )
+                }
+            }
+        },
     ) { measurables, constraints ->
         val gap = itemSpacing.roundToPx()
         val placeables = if (vertical) {
-            measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0, maxHeight = constraints.maxHeight)) }
+            measurables.map {
+                it.measure(constraints.copy(minWidth = 0, minHeight = 0, maxHeight = constraints.maxHeight))
+            }
         } else {
-            measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = constraints.maxWidth)) }
+            measurables.map {
+                it.measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = constraints.maxWidth))
+            }
         }
-        val width = if (vertical) placeables.maxOfOrNull { it.width } ?: 0
-            else (placeables.sumOf { it.width } + gap * (placeables.size - 1).coerceAtLeast(0))
-        val height = if (vertical) (placeables.sumOf { it.height } + gap * (placeables.size - 1).coerceAtLeast(0))
-            else placeables.maxOfOrNull { it.height } ?: 0
-        layout(
-            width = constraints.constrainWidth(width),
-            height = constraints.constrainHeight(height),
-        ) {
+        val contentWidth = if (vertical) placeables.maxOfOrNull { it.width } ?: 0
+        else placeables.sumOf { it.width } + gap * (placeables.size - 1).coerceAtLeast(0)
+        val contentHeight = if (vertical) placeables.sumOf { it.height } + gap * (placeables.size - 1).coerceAtLeast(0)
+        else placeables.maxOfOrNull { it.height } ?: 0
+        layout(constraints.constrainWidth(contentWidth), constraints.constrainHeight(contentHeight)) {
             var cursor = 0
             placeables.forEach { placeable ->
                 if (vertical) {
-                    placeable.placeRelative(x = 0, y = cursor)
+                    placeable.placeRelative(0, cursor)
                     cursor += placeable.height + gap
                 } else {
-                    placeable.placeRelative(x = cursor, y = 0)
+                    placeable.placeRelative(cursor, 0)
                     cursor += placeable.width + gap
                 }
             }
         }
     }
-            Box(
-                Modifier
-                    .focusRequester(
-                        if (selected && selectedTabFocusRequester != null) {
-                            selectedTabFocusRequester
-                        } else {
-                            requesters[index]
-                        },
-                    )
-                    .onFocusChanged { state ->
-                        if (state.isFocused && tab.enabled) {
-                            val next = reduceTabNavigation(
-                                navigation,
-                                TabNavigationEvent.Focus(tab.id),
-                                policy,
-                                navigationTabs,
-                            )
-                            if (next != navigation) onNavigationChange(next)
-                            onTabFocus(tab.id)
-                        }
-                    }
-                    .onKeyEvent { event ->
-                        when {
-                            event.type == KeyEventType.KeyDown && event.key == if (vertical) Key.DirectionDown else Key.DirectionRight -> {
-                                val nextIndex = (index + 1 until tabs.size).firstOrNull { tabs[it].enabled }
-                                if (nextIndex != null) requesters[nextIndex].requestFocus()
-                                nextIndex != null
-                            }
-                            event.type == KeyEventType.KeyDown && event.key == if (vertical) Key.DirectionUp else Key.DirectionLeft -> {
-                                val previousIndex = (index - 1 downTo 0).firstOrNull { tabs[it].enabled }
-                                if (previousIndex != null) requesters[previousIndex].requestFocus()
-                                previousIndex != null
-                            }
-                            event.type == KeyEventType.KeyUp &&
-                                (event.key == Key.Enter || event.key == Key.DirectionCenter) -> {
-                                val next = reduceTabNavigation(
-                                    navigation,
-                                    TabNavigationEvent.Activate(tab.id),
-                                    policy,
-                                    navigationTabs,
-                                )
-                                if (next != navigation) onNavigationChange(next)
-                                true
-                            }
-                            else -> false
-                        }
-                    }
-                    .clickable(enabled = tab.enabled) {
-                        val next = reduceTabNavigation(
-                            navigation,
-                            TabNavigationEvent.Activate(tab.id),
-                            policy,
-                            navigationTabs,
-                        )
-                        if (next != navigation) onNavigationChange(next)
-                    }
-                    .focusable(enabled = tab.enabled)
-                    .clip(shape)
-                    .background(container)
-                    .border(
-                        width = if (focused) {
-                            visualTokens.components.tabFocusedBorderWidthDp.dp
-                        } else {
-                            visualTokens.components.tabBorderWidthDp.dp
-                        },
-                        color = if (focused) colors.focusedBorder else colors.border,
-                        shape = shape,
-                    )
-                    .padding(horizontal = horizontalPadding, vertical = verticalPadding),
-            ) {
-                Text(
-                    text = tab.label,
-                    color = if (selected) colors.selectedContent else colors.content,
-                    fontSize = fontSize,
-                    fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium,
-                )
-            }
-        }
-    }
 }
-
 /**
  * Shared token-sized panel. The caller resolves effect capabilities in core and
  * supplies the resulting opacity. Blur remains a platform adapter operation;
