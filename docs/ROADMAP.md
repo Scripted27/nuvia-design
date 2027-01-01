@@ -101,9 +101,10 @@ Ce lot est une exigence de conception à livrer, pas une simple piste. Il s'ajou
 
 ### Lot A — Profil appareil et choix utilisateur (premier incrément code)
 
-- [ ] Dans `engine-core`, contrats Kotlin purs : `PhysicalDeviceKind` (TV/BOX/PROJECTOR/UNKNOWN), `PlatformKind`, `EvidenceState` (PROVEN/ABSENT/UNKNOWN), provenance et portée de chaque preuve, `DeviceCapabilityProfile` immuable/versionné.
-- [ ] Séparer les signaux détectés de la forme physique choisie ; détection uniquement en présélection, confirmation au premier lancement et changement ultérieur dans réglages sans réinstallation/perte de données.
-- [ ] Tests : UNKNOWN n'active aucune fonction ; absence reste masquée ; override conserve la preuve d'origine ; migration de préférence conserve bibliothèque/historique ; aucun signal fabricant seul ne force TV/BOX/PROJECTOR.
+- [x] Dans `engine-core`, contrats Kotlin purs initiaux : `PhysicalDeviceKind`, `PhysicalDeviceSelection` (AUTOMATIC/BOX_OR_HDMI_STICK/TELEVISION/OPERATOR_STB/PROJECTOR), `PhysicalDeviceDetection`, classification de plateforme, provenance et portée, profil immuable/versionné. L'état détecté exact reste UNKNOWN sans preuve fournisseur ou essai physique.
+- [ ] Compléter la persistance hôte de la sélection au premier lancement et son édition dans les réglages, sans migration destructive. La détection écran/EDID/Leanback/paquet/TV input ne sert qu'à la présélection ; le mode AUTOMATIC ne doit pas convertir un indice en type exact.
+- [x] Tests JVM initiaux : UNKNOWN ne choisit aucun type ; les indices package/API ne prouvent pas la famille physique ; choix utilisateur versionné séparément ; effacement du choix revient à la détection sans la détruire.
+- [ ] Étendre les tests à expiration de choix, changement de profil sans perte de données hôte, et matrice UI PROVEN/ABSENT/UNKNOWN selon pertinence sémantique.
 - [ ] Profils fixtures : TDSystems K58DLJ12US (Realtek / Android 9 AOSP non certifié / Zeasn), Xiaomi TV Box S 3e gen (Android 14 / Google TV), projecteur générique sans capacités supposées, Fire TV non identifiée.
 
 ### Lot B — Diagnostic et bootstrap
@@ -156,3 +157,21 @@ Ce lot est une exigence de conception à livrer, pas une simple piste. Il s'ajou
 - [ ] Les mesures SwiftShader ne sont jamais présentées comme performances GPU matérielles.
 
 **Ordre de réalisation :** A → B → C → D → E → F → G → H, en conservant la validation D-pad et les autres lots en cours. Les lots C/D/E sont des profils et adaptateurs conditionnels dans le même APK universel. Aucun commit sur `main`, aucune fusion sans accord, aucun test supprimé/affaibli ou seuil relevé.
+
+
+### Lot A2 — Signaux publics, cache et règles UI (à réaliser après stabilisation du contrat physique)
+
+- [ ] Modèle de signal de connexion écran : INTEGRATED / DIRECT / TRANSITIVE / UNKNOWN, nom et EDID facultatifs ; signal indicatif uniquement, jamais preuve de TV/projecteur ou box/STB.
+- [ ] Contrat de provenance/fiabilité distinct pour CDD (TV Android/Leanback), écran externe, EDID, TV Input Framework, CEC et indices package.
+- [ ] Invalidation du cache capacités sur changement d'écran/topologie, entrée TV ou sortie audio ; les événements sont reçus dans la couche Android hôte, engine-core reste pur JVM.
+- [ ] Politique UI à trois états : capacité prouvée = action disponible ; capacité inconnue/absente demandée et pertinente = explication d'indisponibilité ; fonction sans sens pour le profil = complètement masquée. BOX masque toujours Live.
+- [ ] Tests d'événements d'invalidation, de déduplication, d'expiration et d'absence de faux positif après hotplug.
+
+### Lots transversaux à réintégrer dans la planification globale
+
+- [ ] Mise à jour intégrée à l'application, avec vérification version/canal, intégrité cryptographique et flux d'installation Android autorisé, sans dépendance Play Store obligatoire.
+- [ ] Profil enfant contrôlé par l'application hôte, restrictions vérifiables et tests de contournement ; stockage/persistance hors engine-core.
+- [ ] Mode hors ligne : navigation et données locales restent utilisables ; réseau indisponible n'empêche pas l'accueil local.
+- [ ] Réglages continus flou/transparence, fallback opaque explicite lorsque le flou n'est pas réellement disponible.
+- [ ] Budgets de performance mesurés par appareil et renderer : startup, PSS/RSS, jank/frame time, latence D-pad, préchargement/cache et décodage. Séparer SwiftShader des appareils physiques.
+- [ ] APK universel complet mesuré contre la cible d'environ 4 Mo ; les artefacts actuels sont des démos et ne prouvent pas encore cette cible de distribution.
