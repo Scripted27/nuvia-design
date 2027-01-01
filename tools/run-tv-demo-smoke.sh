@@ -99,6 +99,22 @@ printf 'pid=%s\n' "$PID" > artifacts/tv-process.txt
 printf '%s\n' "$FOREGROUND" > artifacts/tv-activity-state.txt
 printf '%s\n' "$WINDOW_FOCUSED" > artifacts/tv-window-focus.txt
 sleep 3
+# Wait through two 5-second Hero intervals so timed artwork rotation is observable.
+sleep 11
+adb logcat -d -s NuviaDesignTvDemo:I '*:S' > artifacts/tv-hero-rotation-logcat.txt
+python3 - <<'PY'
+from pathlib import Path
+import re
+log = Path("artifacts/tv-hero-rotation-logcat.txt").read_text(encoding="utf-8")
+items = re.findall(r"hero_artwork_changed item=([^\\s]+)", log)
+if len(set(items)) < 2:
+    raise SystemExit(f"Hero rotation did not emit two distinct artwork changes: {items}")
+Path("artifacts/tv-hero-rotation-proof.txt").write_text(
+    "distinct_artwork_changes=" + ",".join(dict.fromkeys(items)) + "\\n"
+    "timed_rotation_interval_ms=5000\\n"
+    "crossfade_duration_ms=700\\n", encoding="utf-8"
+)
+PY
 # Use D-pad to focus a deep list item, then activate another tab without
 # navigating the list back to its top. The saved scroll position must survive.
 adb shell input keyevent 22

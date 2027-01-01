@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +26,7 @@ import io.nuvia.design.core.MenuPlacement
 import io.nuvia.design.core.MenuPresentationTokens
 import io.nuvia.design.core.TabBarPlacement
 import io.nuvia.design.core.TabPresentationTokens
+import io.nuvia.design.ui.EngineBlurredBackdropPreview
 import io.nuvia.design.ui.EngineMenuPresentationSurface
 import io.nuvia.design.ui.EngineTabPresentationSurface
 
@@ -86,7 +88,21 @@ fun PresentationCustomizationShowcase() {
             EngineMenuPresentationSurface(
                 tokens = menu,
                 modifier = Modifier.fillMaxWidth().height(144.dp).padding(top = 8.dp),
-                backdropPreview = null,
+                backdropPreview = { radius ->
+                    EngineBlurredBackdropPreview(radiusDp = radius) {
+                        Box(
+                            Modifier.fillMaxSize().background(
+                                Brush.linearGradient(listOf(Color(0xFF24496B), Color(0xFF9B654B), Color(0xFF315D70))),
+                            ),
+                        ) {
+                            Text(
+                                if (radius > 0f) "APERÇU FLOUTÉ — rayon " + radius.toInt() + " dp" else "IMAGE VISIBLE — aperçu net",
+                                color = Color.White,
+                                modifier = Modifier.padding(12.dp),
+                            )
+                        }
+                    }
+                },
             ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("MENU ${menu.placement}", color = Color.White)

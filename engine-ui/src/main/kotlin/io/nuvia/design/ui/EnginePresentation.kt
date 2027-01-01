@@ -14,7 +14,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.fillMaxSize
+import android.os.Build
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.nuvia.design.core.MenuBackdropMode
@@ -70,7 +73,7 @@ fun EngineMenuPresentationSurface(
     backdropPreview: (@Composable (radiusDp: Float) -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val resolved = tokens.resolve(hasBackdropRenderer = backdropPreview != null)
+    val resolved = tokens.resolve(hasBackdropRenderer = supportsBackdropBlur(Build.VERSION.SDK_INT, backdropPreview != null))
     BoxWithConstraints(modifier) {
         val alignment = when (tokens.placement) {
             MenuPlacement.FIXED -> Alignment.TopEnd
@@ -83,7 +86,9 @@ fun EngineMenuPresentationSurface(
                 .then(if (tokens.heightDp > 0f) Modifier.height(tokens.heightDp.dp) else Modifier)
                 .clip(RoundedCornerShape(tokens.cornerRadiusDp.dp)),
         ) {
-            if (resolved.effectiveBackdropMode == MenuBackdropMode.BLURRED_PREVIEW) {
+            if (resolved.effectiveBackdropMode == MenuBackdropMode.BLURRED_PREVIEW ||
+                (resolved.effectiveBackdropMode == MenuBackdropMode.IMAGE_VISIBLE && backdropPreview != null)
+            ) {
                 backdropPreview?.invoke(resolved.effectiveBlurRadiusDp)
             }
             Box(
@@ -95,3 +100,25 @@ fun EngineMenuPresentationSurface(
         }
     }
 }
+
+
+/**
+ * Renders a caller-provided image/scene preview behind a menu. Blur is applied
+ * to this preview layer only; menu text and controls remain sharp. Android 12+
+ * is required for the platform blur effect, otherwise menu resolution falls back.
+ */
+@Composable
+fun EngineBlurredBackdropPreview(
+    radiusDp: Float,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    require(radiusDp.isFinite() && radiusDp >= 0f) { "Backdrop blur radius must be finite and non-negative." }
+    Box(
+        modifier = modifier.fillMaxSize().then(if (radiusDp > 0f) Modifier.blur(radiusDp.dp) else Modifier),
+        content = content,
+    )
+}
+
+internal fun supportsBackdropBlur(sdkInt: Int, hasPreviewRenderer: Boolean): Boolean =
+    sdkInt >= Build.VERSION_CODES.S && hasPreviewRenderer

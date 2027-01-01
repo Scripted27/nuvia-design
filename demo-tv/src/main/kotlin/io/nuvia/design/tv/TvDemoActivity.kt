@@ -259,6 +259,7 @@ private fun TvDemoScreen() {
                     modifier = Modifier.fillMaxWidth().height(204.dp),
                     motionTokens = HeroMotionTokens(rotationIntervalMs = 5_000L, crossfadeDurationMs = 700L),
                     onAction = { item, action -> Log.i(TAG, "hero_action item=${item.id};action=${action.id}") },
+                    onArtworkChanged = { item -> Log.i(TAG, "hero_artwork_changed item=${item.id}") },
                     artworkContent = { artwork, artworkModifier ->
                         val colors = when (artwork.id) {
                             "hero-art-1" -> listOf(Color(0xFF172D54), Color(0xFF6D3C66), Color(0xFFDE9165))
