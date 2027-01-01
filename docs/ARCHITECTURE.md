@@ -147,3 +147,59 @@ Les tests couvrent :
 - consommation mémoire et temps de transition en build Release.
 
 Le résultat d'un test est associé au commit, à l'API, à la résolution, au profil matériel et à la version des outils.
+
+
+## 11. Profils de capacités et compatibilité des plateformes TV
+
+### 11.1 Profil immuable et preuves explicites
+
+L'application hôte construit un instantané immuable `DeviceCapabilityProfile`. Le moteur UI ne détecte pas lui-même des capacités au hasard et ne déduit jamais une fonction d'un nom commercial, d'un fabricant, d'une version Android ou de la simple présence d'un paquet.
+
+Chaque capacité possède au minimum :
+- un état `SUPPORTED`, `UNAVAILABLE` ou `UNKNOWN` ;
+- une preuve/provenance (sonde exécutée, API système, déclaration fournisseur confirmée, test réel, sélection utilisateur ou surcharge manuelle) ;
+- la portée et la date de validité de cette preuve ;
+- éventuellement une référence à l'appareil/build sur lequel elle a été observée.
+
+Le profil exposé aux composants est immuable. Une surcharge manuelle validée produit un nouvel instantané versionné, conserve la valeur détectée et la raison de la surcharge, et peut être réinitialisée. Une capacité `UNKNOWN` n'active aucune fonctionnalité facultative.
+
+La classification de plateforme distingue `ANDROID_TV_CERTIFIED`, `AOSP_NON_CERTIFIED`, `FIRE_OS`, `OPERATOR_TV` et `UNKNOWN`. La présence de Leanback, d'un lanceur ou d'un paquet tiers ne prouve pas à elle seule une certification. Si les signaux fiables sont insuffisants, le résultat reste inconnu et peut être confirmé par l'utilisateur.
+
+### 11.2 Compatibilité TV et preuves propres aux appareils
+
+Les profils de référence transmis par Imad/Lumo sont des données de projet à conserver, sans extrapolation vers d'autres références :
+- TDSystems K58DLJ12US : Realtek, Android 9 AOSP non certifié, lanceur Zeasn ; fonctions live pilotées par les services Realtek HDMI/AV/TNT/analogique. Les paquets MediaTek, Homwee, Changhong, dangni et dundas cités pour d'autres téléviseurs ne sont pas des dépendances de ce profil.
+- Xiaomi TV Box S, 3e génération : Android 14 / Google TV. Le problème observé concerne la touche HOME : le lanceur Google conserve la priorité même lorsque Nuvia détient le rôle HOME. Le rôle HOME ne constitue donc pas une preuve de réception effective de la touche HOME. Aucune désactivation de composants système n'est une solution acceptable.
+- Fire TV : modèle et version Fire OS non établis. Compatibilité et interception HOME restent `UNKNOWN` ; aucune promesse ne doit être faite avant identification et test.
+
+Ces déclarations appareil sont des entrées de configuration du projet ; les groupes de sources du rapport Gemini n'ont pas tous été audités individuellement. Elles ne doivent pas être présentées comme une validation indépendante de chaque service fournisseur.
+
+### 11.3 Détection et choix utilisateur
+
+La détection par paquets sert uniquement à présélectionner des possibilités. Elle ne prouve ni l'existence d'une entrée utilisable, ni l'autorisation de l'ouvrir, ni la capacité de lecture. Les déclarations de manifeste doivent utiliser des requêtes `<queries>` explicites et limitées aux paquets fournisseur confirmés pour un profil donné ; aucune permission `QUERY_ALL_PACKAGES` ou exploration large de toutes les applications.
+
+Au premier lancement, l'utilisateur choisit le type physique de source à configurer. Les détections fiables peuvent proposer une présélection, jamais imposer le type. Les entrées HDMI/AV (pass-through) sont distinctes des tuners TNT/DVB et analogiques ; elles ne sont pas interchangeables dans le modèle de capacités.
+
+### 11.4 Frontière Live : deux familles d'adaptateurs, une session exclusive
+
+Le modèle de sources Live distingue :
+1. entrées physiques et tuners, accessibles uniquement via un adaptateur fournisseur/plateforme explicitement pris en charge ;
+2. flux réseau, accessibles via un adaptateur de flux indépendant.
+
+Une seule session Live peut exister à la fois et possède un propriétaire unique. Toute transition vers plein écran, changement d'onglet, retour HOME, pause/arrêt ou reprise doit suivre une machine d'état qui attend et journalise la libération effective de la session/du bail avant d'autoriser la transition. Une simple demande de libération ne vaut pas preuve de libération. La reprise ne recrée pas une seconde session tant que l'état précédent n'est pas résolu.
+
+Le moteur ne doit pas embarquer les services Realtek ni la logique métier des sources. La première étape est de définir des contrats neutres de capacité, d'adaptateur et de bail exclusif ; l'implémentation des lecteurs reste dans des adaptateurs facultatifs de l'application hôte. Le découpage en modules Gradle supplémentaires attend une frontière réellement testable. Tous les profils et adaptateurs restent dans un seul APK universel, sans APK par fabricant.
+
+L'entrée Live est entièrement absente de l'interface tant qu'aucune source physique ou réseau réellement validée n'est disponible. Une source seulement détectée ou inconnue ne suffit pas à afficher le raccourci.
+
+### 11.5 Géométrie TV de référence
+
+Le canevas logique de conception TV est de 960 × 540 dp. Les marges de sécurité sont des tokens configurables et appliqués avant le placement des composants ; leur valeur exacte doit être établie par mesures d'insets/overscan et captures sur les appareils cibles, pas inventée. La géométrie réelle de la fenêtre reste l'autorité : le canevas de référence ne doit pas forcer une résolution ou une densité système.
+
+### 11.6 HOME et limites système
+
+Le rôle HOME déclaré, l'activité HOME résolue, la distribution de la touche HOME et le comportement du lanceur système sont des observations distinctes dans le profil. Le moteur peut diagnostiquer et documenter ces états, mais ne promet pas de remplacer un lanceur lorsque le système conserve la priorité. Il ne désactive ni ne masque des composants système pour contourner cette limite.
+
+### 11.7 Budget de distribution
+
+La cible de conception reste un APK universel léger d'environ 4 Mo maximum, à mesurer sur l'artefact complet réellement distribué. Les contraintes propres à une publication Play Store (AAB/bundle) ne sont pas importées dans le chemin APK sideloadé. Les exigences de pages mémoire 16 Ko ne sont pas ajoutées comme règle abstraite : elles sont évaluées si une bibliothèque native `.so`, une cible Android concernée ou un canal de distribution qui l'exige entre réellement dans le périmètre. Toute nouvelle bibliothèque doit avoir sa version vérifiée dans son dépôt officiel avant épinglage ; aucun ajout de dépendance n'est requis par cette décision.
