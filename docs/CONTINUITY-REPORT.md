@@ -144,3 +144,45 @@ La conception détaillée est ajoutée à `docs/ARCHITECTURE.md` §11 ; les lots
 ### Gouvernance
 
 PR #3 reste draft et non fusionnée. `main` reste `812255faeb2f6c3832fbbb051b122ea5e5fe00b2`. Aucun test/seuil n'est supprimé ou affaibli ; aucun achat ni changement de licence.
+
+
+## Mise à jour du 1er janvier 2027 — profils physiques TV / box / projecteur et Live
+
+### État CI immédiatement avant cette mise à jour documentaire
+
+- HEAD validée par les deux événements : `154898452345783cc48e15809452b102d3c65815`.
+- Push `53113056515` : SUCCESS ; job `164472755748`, étapes 1–13 vertes, dont l'étape 12 Android TV API 36 / D-pad.
+- Pull request `53113060564` : SUCCESS ; job `164471106753`, étapes 1–13 vertes, dont l'étape 12 Android TV API 36 / D-pad.
+- Les deux événements valident le commit documentaire précédent et la correction de l'étape émulateur ; ils ne constituent pas une preuve de compatibilité physique MiBox, TDSystems ou projecteur.
+- PR #3 toujours draft/non fusionnée ; main reste `812255faeb2f6c3832fbbb051b122ea5e5fe00b2`.
+
+### Exigence d'Imad intégrée point par point
+
+- **Séparation forme physique / plateforme :** profil distinct TV, box, projecteur, inconnu ; plateforme Android TV certifié, AOSP non certifié, Fire OS, opérateur, inconnu. Aucun signal insuffisant ne force une étiquette.
+- **Choix utilisateur :** type physique choisi au premier lancement ; détection en présélection uniquement ; changement ultérieur dans réglages sans réinstallation ni perte de données.
+- **Box :** aucun menu, raccourci ou option Live/HDMI/TNT/AV, même grisé ; héros éditorial classique ; diagnostic HOME MiBox conservé.
+- **Projecteur :** contrat d'adaptateur extensible pour focus/autofocus, keystone manuel/auto, zoom, alignement, couleur du mur, mode jeu/faible latence, EDID, 3D, protection oculaire et batterie ; menus directs seulement si prouvés, sinon repli système ou masquage.
+- **TV :** menus et routage des touches selon actions accessibles ; découverte runtime des entrées et de leurs noms ; métadonnées CEC seulement si l'API/firmware les expose ; pas de liste d'entrées codée en dur.
+- **TDSystems :** adaptateur Realtek uniquement, services HDMI/AV/TNT/analogique confirmés ; pas de paquets MediaTek, Homwee ou Changhong.
+- **Live :** double moteur (service TV physique piloté, flux réseau décodé par lecteur réseau) ; session unique/propriétaire unique ; ACK de libération avant chaque transition ; persistance uniquement des sources/chaînes validées ; repli héros éditorial + badge si absent/débranché/sans signal ; jamais d'aperçu noir.
+- **Héros :** TV accueil peut substituer un aperçu Live fenêtré au héros éditorial sur choix utilisateur ; les autres onglets gardent leur héros éditorial ; option Live totalement absente sur box, conditionnée par entrée prouvée sur TV/projecteur.
+- **Diagnostic :** avant logique conditionnelle, expose type choisi, plateforme, preuves/UNKNOWN, HOME, entrées et menus réellement accessibles.
+- **Géométrie :** canevas 960×540 dp et tokens de safe-area ; marges exactes à mesurer sur les appareils.
+
+### Fichiers et ordre d'implémentation
+
+- `docs/ARCHITECTURE.md` §12 : contrats conceptuels, séparation des axes, profils box/projecteur/TV, adaptateurs, découverte des entrées, Live double moteur, session exclusive, diagnostic et canevas.
+- `docs/ROADMAP.md` : lots A à H, avec ordre A → B → C → D → E → F → G → H et critères de preuve.
+- Prochain incrément code : Lot A dans `engine-core` (types purs, profil immuable, provenance, surcharge versionnée) et tests JVM. Puis Lot B diagnostic/bootstrap ; C box ; D adaptateur projecteur ; E découverte/menus TV ; F session/lecteurs Live ; G UI héros/visibilité ; H validation APK et matérielle.
+- Aucun nouveau module Gradle ni aucune bibliothèque ajoutée dans cette mise à jour. Pas de dépendance constructeur avant vérification officielle de son API et de sa version.
+
+### Ce qui reste explicitement non prouvé
+
+- **MiBox physique :** la cible et Android 14 sont identifiés, mais l'absence effective de Live dans tous les menus, le HOME et les tests de profil BOX nécessitent captures/logs physiques.
+- **TDSystems physique :** profil Realtek/Android 9 AOSP/Zeasn fourni par Imad ; accès tiers aux menus, liste exacte d'entrées, noms CEC, service TV Input et aperçu Live restent à mesurer sur l'appareil. La simple déclaration de services Realtek ne prouve pas l'accès par une application tierce.
+- **Projecteur :** aucun modèle physique testé ; toutes les commandes optiques restent inconnues jusqu'à preuve sur matériel réel.
+- **Fire TV :** modèle/version Fire OS non fournis ; aucun comportement HOME promis.
+- **Live HDMI/TNT :** aucun accès tiers, surface d'aperçu ou libération de session n'est revendiqué tant que l'API réelle n'a pas été démontrée.
+- **Performances matérielles :** les chiffres SwiftShader restent des mesures d'émulateur et ne valident pas une box/TV/projecteur.
+
+Aucune validation matérielle n'est inventée. Aucun test ou seuil n'est retiré/affaibli. Aucun changement de licence, achat, commit main ou fusion PR.
