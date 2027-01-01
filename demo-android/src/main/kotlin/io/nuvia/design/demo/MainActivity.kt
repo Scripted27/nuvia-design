@@ -212,6 +212,7 @@ private fun EngineDemoApp(physicalSelection: HostPhysicalSelectionController) {
                             Button(onClick = physicalSelection::showChooser) {
                                 Text("Type physique : ${physicalSelection.summary}")
                             }
+                            Button(onClick = physicalSelection::showDiagnostic) { Text("Diagnostic") }
                         }
                         Text(
                             "Un moteur. Des interfaces cohérentes.",

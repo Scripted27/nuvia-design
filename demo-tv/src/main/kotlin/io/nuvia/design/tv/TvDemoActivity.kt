@@ -344,8 +344,11 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?, initialPlacement: TabBarPlaceme
                     if (selected.id == "settings") {
                         // The lower contract panel can be clipped on a 960×540 dp TV.
                         // Keep this essential settings action within the visible header.
-                        Button(onClick = physicalSelection::showChooser) {
-                            Text("Type physique : ${physicalSelection.summary}")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = physicalSelection::showChooser) {
+                                Text("Type physique : ${physicalSelection.summary}")
+                            }
+                            Button(onClick = physicalSelection::showDiagnostic) { Text("Diagnostic") }
                         }
                     } else {
                         Text(

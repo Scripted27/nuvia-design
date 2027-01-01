@@ -1,6 +1,9 @@
 package io.nuvia.design.tv
 
+import android.app.role.RoleManager
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.display.DeviceProductInfo
 import android.hardware.display.DisplayManager
 import android.media.AudioDeviceCallback
@@ -12,6 +15,20 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import io.nuvia.design.core.CapabilityObservationCache
+import io.nuvia.design.core.CapabilityAssessment
+import io.nuvia.design.core.CapabilityEvidence
+import io.nuvia.design.core.CapabilityEvidenceScope
+import io.nuvia.design.core.CapabilityEvidenceSource
+import io.nuvia.design.core.CapabilityStatus
+import io.nuvia.design.core.DeviceCapability
+import io.nuvia.design.core.DeviceCapabilityProfile
+import io.nuvia.design.core.DeviceDiagnosticReport
+import io.nuvia.design.core.DeviceDiagnosticToken
+import io.nuvia.design.core.DiagnosticTvInput
+import io.nuvia.design.core.PhysicalDeviceDetection
+import io.nuvia.design.core.PhysicalSelectionRecord
+import io.nuvia.design.core.PlatformAssessment
+import io.nuvia.design.core.TvInputDiagnosticCatalog
 import io.nuvia.design.core.CapabilityTopologyDomain
 import io.nuvia.design.core.CapabilityTopologyEvent
 import io.nuvia.design.core.DisplayConnection
@@ -106,6 +123,80 @@ internal class HostCapabilityObserver(context: Context) : AutoCloseable {
                 )
             }
         }.getOrElse { emptyList() }
+
+    /**
+     * Local diagnostic only: a resolved HOME activity is not a delivered key,
+     * and a listed TV input is not a playable or authorized input.
+     */
+    fun collectDiagnostic(selection: PhysicalSelectionRecord, observationSequence: Long): DeviceDiagnosticReport {
+        val now = System.currentTimeMillis()
+        val pm = app.packageManager
+        fun evidence(description: String) = CapabilityEvidence(
+            CapabilityEvidenceSource.SYSTEM_API, description, CapabilityEvidenceScope.SESSION, now,
+        )
+        fun observed(status: CapabilityStatus, description: String) =
+            CapabilityAssessment(status, evidence(description), description)
+        val homeRole = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching {
+                val roles = app.getSystemService(RoleManager::class.java)
+                when {
+                    roles == null -> CapabilityAssessment.unknown("RoleManager inaccessible.")
+                    !roles.isRoleAvailable(RoleManager.ROLE_HOME) ->
+                        observed(CapabilityStatus.UNAVAILABLE, "HOME role unavailable on this system.")
+                    roles.isRoleHeld(RoleManager.ROLE_HOME) ->
+                        observed(CapabilityStatus.SUPPORTED, "Host holds HOME role.")
+                    else -> observed(CapabilityStatus.UNAVAILABLE, "Host does not hold HOME role.")
+                }
+            }.getOrElse { CapabilityAssessment.unknown("HOME role observation denied or failed.") }
+        } else CapabilityAssessment.unknown("RoleManager requires API 29.")
+        val homePackage = runCatching {
+            pm.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)
+                ?.activityInfo?.packageName?.takeIf { it.isNotBlank() && it != "android" }
+        }.getOrNull()
+        val homeResolution = when (homePackage) {
+            null -> CapabilityAssessment.unknown("No unambiguous HOME activity resolved.")
+            app.packageName -> observed(CapabilityStatus.SUPPORTED, "HOME resolution targets the host.")
+            else -> observed(CapabilityStatus.UNAVAILABLE, "HOME resolution targets another package.")
+        }
+        cache.publish(cache.beginObservation(DeviceCapability.HOME_ROLE_ASSIGNED), homeRole)
+        cache.publish(cache.beginObservation(DeviceCapability.HOME_ACTIVITY_RESOLVED), homeResolution)
+        val catalog = if (tv == null) {
+            TvInputDiagnosticCatalog(CapabilityStatus.UNKNOWN, emptyList(), "TV input service unavailable.")
+        } else runCatching {
+            val manager = requireNotNull(tv)
+            val inputs = manager.tvInputList.orEmpty().filter { it.id.isNotBlank() }.distinctBy { it.id }.map { input ->
+                DiagnosticTvInput(
+                    id = input.id,
+                    label = runCatching { input.loadLabel(pm)?.toString()?.takeIf { it.isNotBlank() } }.getOrNull(),
+                    platformType = input.type,
+                    platformState = runCatching { manager.getInputState(input.id) }.getOrNull(),
+                )
+            }
+            TvInputDiagnosticCatalog(CapabilityStatus.SUPPORTED, inputs, "Enumeration only; playback and access remain unproven.")
+        }.getOrElse {
+            TvInputDiagnosticCatalog(CapabilityStatus.UNKNOWN, emptyList(), "TV input enumeration denied or failed.")
+        }
+        val hints = displayHints(now)
+        val generation = cache.generation()
+        val profile = selection.applyTo(DeviceCapabilityProfile.detected(
+            platform = PlatformAssessment.unknown("No independent certification proof."),
+            physicalDevice = hints.firstOrNull()?.physicalDetection()
+                ?: PhysicalDeviceDetection.unknown("No display topology evidence."),
+            capabilities = cache.snapshotAt(now),
+            version = generation,
+        ))
+        return DeviceDiagnosticReport(
+            token = DeviceDiagnosticToken(selection.revision, generation, observationSequence),
+            profile = profile,
+            collectedAtEpochMillis = now,
+            buildLabel = "${Build.MANUFACTURER} ${Build.MODEL} / Android ${Build.VERSION.RELEASE} / API ${Build.VERSION.SDK_INT} / ${Build.ID}",
+            leanbackHint = runCatching { pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }.getOrNull(),
+            displayHints = hints,
+            resolvedHomePackage = homePackage,
+            tvInputs = catalog,
+            oemMenuAccess = CapabilityStatus.UNKNOWN,
+        )
+    }
 
     override fun close() {
         if (!active) return

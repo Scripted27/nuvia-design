@@ -110,9 +110,9 @@ Ce lot est une exigence de conception à livrer, pas une simple piste. Il s'ajou
 
 ### Lot B — Diagnostic et bootstrap
 
-- [ ] Écran diagnostic avant toute logique conditionnelle : type physique choisi, plateforme détectée, preuves et inconnues, version/build, HOME, menus accessibles et entrées découvertes.
-- [ ] Détection paquet en présélection seulement ; manifest `<queries>` minimal et précis ; aucune exploration générale.
-- [ ] Tests d'ordre : diagnostic/bootstrap avant menus Live, Projector ou TV ; permissions système/OEM manquantes = UNKNOWN/UNAVAILABLE et repli explicite.
+- [x] Diagnostic local et gate de bootstrap : type choisi/effectif, plateforme, preuves/UNKNOWN, version/build, HOME, entrées énumérées sans autorisation supposée, menus OEM UNKNOWN. Confirmation versionnée et diagnostic accessible dans Réglages (double CI à confirmer).
+- [x] Manifest `<queries>` limité à ACTION_MAIN/CATEGORY_HOME pour la résolution HOME ; Leanback facultatif. Aucun paquet OEM non vérifié, aucune exploration générale. Les futurs indices de paquet sont présélection seulement (double CI à confirmer).
+- [x] Tests JVM du gate (préparation/confirmation exacte, invalidation, Live masqué sans preuve) et probe UI d'ordre/confirmation persistante ; permissions ou services manquants = UNKNOWN/UNAVAILABLE (double CI à confirmer).
 
 ### Lot C — BOX
 
@@ -162,11 +162,11 @@ Ce lot est une exigence de conception à livrer, pas une simple piste. Il s'ajou
 
 ### Lot A2 — Signaux publics, cache et règles UI (à réaliser après stabilisation du contrat physique)
 
-- [x] Modèle Kotlin de signal de connexion écran : INTEGRATED / DIRECT / TRANSITIVE / UNKNOWN, nom et digest EDID facultatifs ; lecture Android de DeviceProductInfo API31+ si disponible, sinon UNKNOWN. Signal indicatif, jamais classification physique (double CI à confirmer).
-- [x] Contrat Kotlin de provenance et de limite de preuve distinct pour CDD/Leanback, connexion/nom/EDID écran, TV Input Framework, CEC et indices package (double CI à confirmer).
-- [x] Cache JVM générationnel avec invalidation globale et rejet des résultats obsolètes ; listeners publics Android hôtes pour écran, entrée TV et sortie audio. Enregistrement et lecture de signaux testés par le probe, hotplug physique non prouvé (double CI à confirmer).
+- [x] Modèle Kotlin de signal de connexion écran : INTEGRATED / DIRECT / TRANSITIVE / UNKNOWN, nom et digest EDID facultatifs ; lecture Android de DeviceProductInfo API31+ si disponible, sinon UNKNOWN. Signal indicatif, jamais classification physique (double CI bbaf78a validée).
+- [x] Contrat Kotlin de provenance et de limite de preuve distinct pour CDD/Leanback, connexion/nom/EDID écran, TV Input Framework, CEC et indices package (double CI bbaf78a validée).
+- [x] Cache JVM générationnel avec invalidation globale et rejet des résultats obsolètes ; listeners publics Android hôtes pour écran, entrée TV et sortie audio. Enregistrement et lecture de signaux testés par le probe, hotplug physique non prouvé (double CI bbaf78a validée).
 - [x] Politique UI à trois états validée par les tests JVM du Lot A (SHA 5952a21), branchement effectif aux futurs menus lors des lots C à G. BOX masque toujours Live.
-- [x] Tests JVM d'événements d'invalidation, de déduplication, d'expiration et de rejet des résultats tardifs. Vérification réelle de hotplug à faire sur matériel (double CI à confirmer).
+- [x] Tests JVM d'événements d'invalidation, de déduplication, d'expiration et de rejet des résultats tardifs. Vérification réelle de hotplug à faire sur matériel (double CI bbaf78a validée).
 
 ### Lots transversaux à réintégrer dans la planification globale
 

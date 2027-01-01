@@ -57,6 +57,22 @@ def log_proof(message):
         time.sleep(.5)
     raise AssertionError(f"Missing selection proof: {message}")
 
+def acknowledge_diagnostic(selection, revision):
+    find_text("Diagnostic appareil")
+    log_proof(f"bootstrap_prepared selection={selection};revision={revision};")
+    log_proof(f"bootstrap_diagnostic_presented selection={selection};revision={revision}")
+    tap("Continuer")
+    log_proof(f"bootstrap_ready selection={selection};revision={revision};")
+    log = adb("logcat", "-d", "-s", "PhysicalSelection:I", "*:S")
+    prepared = log.index(f"bootstrap_prepared selection={selection};revision={revision};")
+    presented = log.index(f"bootstrap_diagnostic_presented selection={selection};revision={revision}")
+    ready = log.index(f"bootstrap_ready selection={selection};revision={revision};")
+    assert prepared < presented < ready, f"Diagnostic order invalid for {selection} revision {revision}"
+    raw = adb("shell", "run-as", package, "cat", "shared_prefs/physical_device_preferences.xml")
+    root = ET.fromstring(raw)
+    ack = next(n.get("value") for n in root if n.get("name") == "acknowledged_diagnostic_revision")
+    assert int(ack) == revision, f"Diagnostic acknowledgement not persisted: {ack}"
+
 def assert_record(revision, selection):
     for _ in range(30):
         raw = adb("shell", "run-as", package, "cat", "shared_prefs/physical_device_preferences.xml", check=False)
@@ -86,6 +102,7 @@ tap("Box ou clé HDMI")
 tap("Confirmer")
 log_proof("saved selection=BOX_OR_HDMI_STICK;revision=1;effective=BOX_OR_HDMI_STICK")
 assert_record(1, "BOX_OR_HDMI_STICK")
+acknowledge_diagnostic("BOX_OR_HDMI_STICK", 1)
 start()
 log_proof("loaded selection=BOX_OR_HDMI_STICK;revision=1;effective=BOX_OR_HDMI_STICK")
 tap("Réglages")
@@ -94,6 +111,7 @@ tap("Projecteur")
 tap("Confirmer")
 log_proof("saved selection=PROJECTOR;revision=2;effective=PROJECTOR")
 assert_record(2, "PROJECTOR")
+acknowledge_diagnostic("PROJECTOR", 2)
 start()
 log_proof("loaded selection=PROJECTOR;revision=2;effective=PROJECTOR")
 tap("Réglages")
@@ -102,8 +120,15 @@ tap("Automatique")
 tap("Confirmer")
 log_proof("saved selection=AUTOMATIC;revision=3;effective=UNKNOWN")
 assert_record(3, "AUTOMATIC")
+acknowledge_diagnostic("AUTOMATIC", 3)
 start()
 log_proof("loaded selection=AUTOMATIC;revision=3;effective=UNKNOWN")
+log_proof("bootstrap_ready selection=AUTOMATIC;revision=3;")
+tap("Réglages")
+tap("Diagnostic")
+find_text("Diagnostic appareil")
+tap("Continuer")
+assert_record(3, "AUTOMATIC")
 for name in ("library", "history"):
     data = adb("shell", "run-as", package, "cat", f"files/physical-selection-probe-{name}").strip()
     assert data == f"unrelated-{name}-fixture", f"Unrelated host fixture changed: {name}"
@@ -112,6 +137,7 @@ Path(artifact).write_text(
     "restart=projector_restored\nsettings_change=automatic\nrestart=automatic_restored\n"
     "persisted_revisions=1,2,3\nautomatic_effective=UNKNOWN\n"
     "display_audio_callbacks_registered=true\ntv_input_registration_logged=true\n"
+    "diagnostic_prepared_presented_acknowledged_order=true\ndiagnostic_settings_reopened=true\n"
     "unrelated_library_fixture=preserved\nunrelated_history_fixture=preserved\n",
     encoding="utf-8",
 )
