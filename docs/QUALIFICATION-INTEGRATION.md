@@ -24,7 +24,14 @@ additifs et pas encore consommés par Nuvia TV.
   SHA recommandé avant de compiler, sinon le moteur compilé n'est pas celui
   qualifié.
 - Un `PrefetchScope` par écran/grille/rangée, fermé à la disparition de
-  l'écran ; clés préfixées par écran pour `cancelMatching`.
+  l'écran ; clés préfixées par écran pour `cancelMatching`. Ne jamais
+  réutiliser un scope fermé (`isClosed`) : en Compose, créer le scope par
+  jeu de clés (`remember(uris, largeur, hauteur)`), sinon le changement de
+  liste ferme le scope mémorisé et annule toutes les nouvelles demandes
+  (exemple corrigé `demo-tv/ImageCancellationExample.kt`).
+- Raccordement launcher, chargement dédupliqué partagé : un seul écran
+  propriétaire du scope pour une clé donnée, ou clés distinctes par écran ;
+  sinon la fermeture d'un écran annule l'image de l'autre.
 - Clé partagée entre écrans : annulation partagée (déduplication), pas de
   comptage de références. Re-demander la clé après annulation repart
   proprement. Si un écran doit survivre à la fermeture d'un autre, utiliser

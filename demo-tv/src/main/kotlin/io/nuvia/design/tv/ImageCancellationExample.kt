@@ -25,8 +25,11 @@ fun rememberImageCancellationExample(
 ) {
     val context = LocalContext.current
     val pipeline = remember { AndroidImagePipeline(context) }
-    val scope = remember { pipeline.newScope() }
-    DisposableEffect(uris, targetWidthPx, targetHeightPx) {
+    // One scope per key set: when the list changes the old effect closes its
+    // scope, so a remembered single scope would be reused closed and every
+    // new request would be cancelled immediately (NUV-PIS-007 review fix).
+    val scope = remember(uris, targetWidthPx, targetHeightPx) { pipeline.newScope() }
+    DisposableEffect(scope) {
         uris.forEach { uri ->
             pipeline.request(
                 key = ImageCacheKey(uri, targetWidthPx, targetHeightPx),

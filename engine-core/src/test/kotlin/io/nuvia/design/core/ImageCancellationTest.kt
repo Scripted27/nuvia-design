@@ -211,7 +211,10 @@ class ImageCancellationTest {
             assertIs<PrefetchState.Ready<String>>(again.completion.get(2, TimeUnit.SECONDS))
             assertEquals(2, calls.get())
             assertEquals(1, coordinator.cachedEntryCount())
+            assertTrue(screenA.isClosed)
+            assertFalse(reopened.isClosed)
             screenB.close(); reopened.close()
+            assertTrue(reopened.isClosed)
         } finally { coordinator.close() }
     }
 }

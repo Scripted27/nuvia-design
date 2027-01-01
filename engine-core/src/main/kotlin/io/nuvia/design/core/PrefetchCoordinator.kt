@@ -115,6 +115,9 @@ class PrefetchScope : Closeable {
 
     fun activeCount(): Int = synchronized(lock) { handles.size }
 
+    /** True after [close]: tracking then cancels immediately; create a fresh scope instead of reusing this one. */
+    val isClosed: Boolean get() = synchronized(lock) { closed }
+
     /** Cancels every tracked in-flight handle; returns how many were tracked. */
     fun cancelAll(): Int {
         val snapshot = synchronized(lock) {
