@@ -270,18 +270,28 @@ def launch(extra):
     for k,v in extra: args += ["--ez" if isinstance(v,bool) else "--es",k,str(v).lower() if isinstance(v,bool) else v]
     args += ["-n",f"{pkg}/{act}"]
     adb(*args); time.sleep(3)
-def read_tabs(name):
-    adb("shell","uiautomator","dump","/sdcard/nuvia-window.xml")
-    xml=adb("shell","cat","/sdcard/nuvia-window.xml").stdout
-    Path(f"artifacts/{name}-hierarchy.xml").write_text(xml)
+def read_tabs(name,pos):
     out={}
-    for n in ET.fromstring(xml).iter():
-        label=n.attrib.get("text") or n.attrib.get("content-desc")
-        if label in ("Bibliothèque","Découvrir"):
-            m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",n.attrib.get("bounds",""))
-            if m: out[label]=tuple(map(int,m.groups()))
-    if len(out)!=2: raise SystemExit(f"{name}: tab bounds unavailable {out}")
-    return out
+    xml=""
+    for _ in range(20):
+        adb("shell","uiautomator","dump","/sdcard/nuvia-window.xml")
+        xml=adb("shell","cat","/sdcard/nuvia-window.xml").stdout
+        out={}
+        for n in ET.fromstring(xml).iter():
+            label=n.attrib.get("text") or n.attrib.get("content-desc")
+            if label in ("Bibliothèque","Découvrir"):
+                m=re.fullmatch(r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]",n.attrib.get("bounds",""))
+                if m: out[label]=tuple(map(int,m.groups()))
+        if len(out)==2:
+            lib,disc=out["Bibliothèque"],out["Découvrir"]
+            vertical=abs((lib[0]+lib[2])//2-(disc[0]+disc[2])//2)<=80 and (lib[1]+lib[3])//2 < (disc[1]+disc[3])//2
+            on_expected_side=(max(lib[2],disc[2])<960) if pos=="START" else (min(lib[0],disc[0])>960)
+            if vertical and on_expected_side:
+                Path(f"artifacts/{name}-hierarchy.xml").write_text(xml)
+                return out
+        time.sleep(.25)
+    Path(f"artifacts/{name}-hierarchy.xml").write_text(xml)
+    raise SystemExit(f"{name}: vertical {pos} rail did not settle; observed bounds {out}")
 def tap(b):
     l,t,r,bt=b; adb("shell","input","tap",str((l+r)//2),str((t+bt)//2)); time.sleep(.6)
 for pos in ("START","END"):
@@ -291,7 +301,7 @@ for pos in ("START","END"):
     expected=f"test_tab_placement requested={pos};effective={pos}"
     if expected not in placement_log:
         raise SystemExit(f"{pos}: activity did not resolve requested placement; expected {expected!r}; log={placement_log}")
-    bounds=read_tabs("tv-rail-"+pos.lower())
+    bounds=read_tabs("tv-rail-"+pos.lower(),pos)
     lib,disc=bounds["Bibliothèque"],bounds["Découvrir"]
     cx=lambda b:(b[0]+b[2])//2
     cy=lambda b:(b[1]+b[3])//2
