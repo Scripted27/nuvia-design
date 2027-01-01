@@ -20,7 +20,7 @@ import io.nuvia.design.ui.EngineButton
 import io.nuvia.design.ui.EngineMediaFrame
 
 /**
- * Compilable host integration example for Amande (NUV-PIS-004).
+ * Compilable host integration example (NUV-PIS-004).
  *
  * The host owns the surface and drives the state; the engine owns the
  * frame, focus and state presentation. A real host replaces the plain

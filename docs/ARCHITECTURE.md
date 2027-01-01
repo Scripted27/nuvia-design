@@ -129,7 +129,7 @@ Chaque profil peut limiter les images en cache, la concurrence, les pages prépa
 - Compose for TV est utilisé pour les composants et interactions spécifiques TV ; éviter de mélanger sans nécessité les systèmes de thème Material mobile et TV.
 - Les dépendances sont publiques, gratuites et auditées ; aucune souscription ou service propriétaire n'est obligatoire pour compiler, tester et distribuer le moteur.
 - La publication éventuelle d'artefacts AAR est séparée de la compilation locale ; un dépôt Maven payant n'est pas une exigence.
-- La licence du moteur reste à confirmer par le propriétaire avant publication d'une première version.
+- Le moteur relève de la [licence propriétaire](../LICENSE). Les [notices tierces](../NOTICE) accompagnent le dépôt.
 
 ## 10. Stratégie de validation
 
@@ -172,7 +172,7 @@ Les profils de référence transmis par le propriétaire du projet sont des donn
 - Xiaomi TV Box S, 3e génération : Android 14 / Google TV. Le problème observé concerne la touche HOME : le lanceur Google conserve la priorité même lorsque Nuvia détient le rôle HOME. Le rôle HOME ne constitue donc pas une preuve de réception effective de la touche HOME. Aucune désactivation de composants système n'est une solution acceptable.
 - Fire TV : modèle et version Fire OS non établis. Compatibilité et interception HOME restent `UNKNOWN` ; aucune promesse ne doit être faite avant identification et test.
 
-Ces déclarations appareil sont des entrées de configuration du projet ; les groupes de sources du rapport Gemini n'ont pas tous été audités individuellement. Elles ne doivent pas être présentées comme une validation indépendante de chaque service fournisseur.
+Ces déclarations appareil sont des entrées de configuration du projet ; les groupes de sources du rapport externe n'ont pas tous été audités individuellement. Elles ne doivent pas être présentées comme une validation indépendante de chaque service fournisseur.
 
 ### 11.3 Détection et choix utilisateur
 

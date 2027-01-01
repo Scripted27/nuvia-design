@@ -35,7 +35,7 @@ import io.nuvia.design.ui.EngineTheme
 
 /**
  * Multi-configuration premium demonstrator (NUV-PIS-005, lot H).
- * Compilable example for Amande: same components under REDUCED / BALANCED /
+ * Compilable example: same components under REDUCED / BALANCED /
  * ENRICHED profiles, glass material, host backdrop slot, advanced focus.
  * The host supplies backdrop content; the engine downloads/stores nothing.
  */

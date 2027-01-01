@@ -275,7 +275,7 @@ Dans `DeviceCapabilityProfile.kt` :
 - Projecteur : pas d'appareil réel, toutes capacités optiques inconnues.
 - Fire TV : modèle/version Fire OS inconnus ; aucune compatibilité HOME promise.
 - Live matériel HDMI/TNT : aucun accès tiers, aperçu, chaîne ou libération session n'est déclaré prouvé.
-- Les 42 groupes de sources Gemini n'ont pas été audités individuellement ; la recherche profonde d'Imad est intégrée comme spécification de conception, les API OEM restant à démontrer sur les appareils.
+- Les 42 groupes de sources externes n'ont pas été audités individuellement ; la recherche profonde d'Imad est intégrée comme spécification de conception, les API OEM restant à démontrer sur les appareils.
 
 ### Gouvernance
 

@@ -9,7 +9,7 @@ import io.nuvia.design.core.PrefetchCounters
 import io.nuvia.design.ui.AndroidImagePipeline
 
 /**
- * Compilable cancellation example for Amande (NUV-PIS-006).
+ * Compilable cancellation example (NUV-PIS-006).
  *
  * One scope per screen/grid: leaving composition closes the scope and cancels
  * every in-flight image load of that screen. No result is delivered after

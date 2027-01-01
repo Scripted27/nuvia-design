@@ -1,43 +1,49 @@
+![Nuvia Design — moteur graphique Compose](docs/assets/nuvia-design.svg)
+
 # Nuvia Design Engine
 
-Moteur d'interface indépendant pour Android et Android TV, développé en Kotlin et Jetpack Compose.
+**Une bibliothèque Kotlin et Compose pour créer des interfaces Android qui fonctionnent au toucher comme à la télécommande.**
 
-**État : version de développement, intégration composite uniquement.** Aucun artefact Maven ou AAR officiel publié.
+[Composants TV](docs/COMPOSANTS-TV.md) · [API publiques](docs/API-PUBLIQUES.md) · [Exemples](#exemples) · [Compilation](#compilation) · [Licence](LICENSE)
 
-## Modules
+## Du premier écran au retour du focus
 
-| Module | Responsabilité |
+Une application TV doit indiquer où se trouve le focus, même après la fermeture d’un dialogue ou la disparition d’une source vidéo. Nuvia Design fournit les composants, les états visuels et les règles de navigation. L’application choisit le contenu et conserve la maîtrise des actions.
+
+| Besoin | Point d’entrée |
 | --- | --- |
-| `engine-core` | Contrats Kotlin purs, tokens, capacités, focus, politiques de ressources |
-| `engine-ui` | Composants Compose, thèmes, surfaces, focus TV, cadre média, cycle de vie du rendu |
-| `demo-android` | Application de démonstration autonome mobile |
-| `demo-tv` | Application de démonstration autonome TV et parcours D-pad |
+| Définir les couleurs, la typographie et les comportements de focus | [Contrats Kotlin du moteur](engine-core/) |
+| Composer une grille, une rangée ou un dialogue à la télécommande | [Bibliothèque Compose](engine-ui/) |
+| Adapter les effets et les transitions au matériel | [Profils de rendu](docs/MOTEUR-PREMIUM.md) |
+| Accueillir une surface vidéo fournie par le client | [Cadre média et états de lecture](docs/MEDIA-ADAPTATIF.md) |
+| Gérer la reprise et la libération des ressources | [Cycle de vie du rendu](docs/RESILIENCE-CYCLE-DE-VIE.md) |
 
-L'application cliente possède ses données, ses services système, ses sources vidéo et ses permissions. Le moteur ne dépend d'aucune application cliente. Les effets visuels ont des replis adaptés aux capacités disponibles.
+## Exemples
 
-## Compilation et vérification
+Les deux applications de démonstration consomment le même moteur. [Android](demo-android/) présente l’intégration mobile. [Android TV](demo-tv/) permet d’explorer les parcours D-pad.
 
-JDK 17, Gradle 9.9.4, SDK Android 37.1 (minSdk 24 pour le moteur UI). Se référer au [workflow CI](.github/workflows/engine-core.yml) pour la configuration complète.
+- [Premier écran](demo-tv/src/main/kotlin/io/nuvia/design/tv/MinimalIntegrationExample.kt) — thème, onglets et bannière.
+- [Dialogue](demo-tv/src/main/kotlin/io/nuvia/design/tv/DialogIntegrationExample.kt) — choix initial et retour au contrôle d’origine.
+- [Média](demo-tv/src/main/kotlin/io/nuvia/design/tv/MediaIntegrationExample.kt) — affichage d’une surface pilotée par l’hôte.
+- [Profils visuels](demo-tv/src/main/kotlin/io/nuvia/design/tv/PremiumShowcaseExample.kt) — comparaison des variantes de rendu.
+
+## Compilation
+
+À la racine du dépôt, avec JDK 17, Gradle 9.9.4, Python 3 et la plateforme Android 37.1 installés.
 
 ```sh
 python3 tools/test-engine-independence.py
 python3 tools/check-engine-independence.py --root .
-gradle --no-daemon :engine-core:test :engine-ui:test :demo-android:assembleDebug :demo-tv:assembleDebug
+gradle --no-daemon :engine-core:test :engine-ui:test
+gradle --no-daemon :demo-android:assembleDebug :demo-tv:assembleDebug
 ```
 
-La CI comprend des preuves de compilation et des parcours sur émulateurs Android et Android TV. Ces résultats ne prouvent pas les performances sur un téléviseur physique.
+Le [workflow de validation](.github/workflows/engine-core.yml) vérifie aussi la séparation entre le moteur et ses clients, construit la démo TV optimisée et exécute les parcours sur émulateurs Android 35 et Android TV 36. Les [mesures physiques](docs/physical-tv-validation.md) sont suivies séparément.
 
-## Intégration cliente
+## Intégration dans une application
 
-Utiliser un build composite Gradle, avec les deux dépôts à des révisions exactes. Ne pas copier le moteur dans le client.
+Le [guide UI](docs/INTEGRATION-UI.md) détaille les paramètres des composants. Le [guide de distribution](docs/DISTRIBUTION.md) décrit le build composite Gradle utilisé par [Nuvia TV](https://github.com/Scripted27/nuvia-tv). Le client épingle une révision du moteur afin de reproduire le même assemblage.
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [API publiques](docs/API-PUBLIQUES.md)
-- [Guide d'intégration UI](docs/INTEGRATION-UI.md)
-- [Guide du client Nuvia TV](docs/GUIDE-INTEGRATION-NUVIA-TV.md)
-- [Distribution](docs/DISTRIBUTION.md) et [feuille de route](docs/ROADMAP.md)
-- [Qualification de l'intégration](docs/QUALIFICATION-INTEGRATION.md)
+**Statut** · En développement. Aucune version Maven ou AAR officielle publiée.
 
-## Contribution
-
-Une branche et une PR par incrément cohérent, revue et tests sur SHA exact avant fusion. Les mesures de performance précisent l'appareil, le build et les conditions. La licence de distribution reste à confirmer par le propriétaire du projet ; aucune publication n'est implicite.
+[Architecture](docs/ARCHITECTURE.md) · [Feuille de route](docs/ROADMAP.md) · [Licence propriétaire](LICENSE) · [Composants tiers](NOTICE)
