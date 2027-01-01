@@ -127,7 +127,7 @@ class EnginePremiumInstrumentedTest {
             ) {
                 var focused by remember { mutableStateOf(false) }
                 Column {
-                    EngineButton(label = "Premier", onClick = {})
+                    EngineButton(label = "Premier", onClick = {}, focusTokens = io.nuvia.design.core.EngineFocusTokens(requestInitialFocus = true, animationDurationMs = 0))
                     EngineFocusFrame(focused = focused) {
                         EngineButton(
                             label = "Cible premium",
