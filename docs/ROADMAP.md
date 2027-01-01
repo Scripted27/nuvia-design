@@ -104,7 +104,8 @@ Ce lot est une exigence de conception à livrer, pas une simple piste. Il s'ajou
 - [x] Dans `engine-core`, contrats Kotlin purs initiaux : `PhysicalDeviceKind`, `PhysicalDeviceSelection` (AUTOMATIC/BOX_OR_HDMI_STICK/TELEVISION/OPERATOR_STB/PROJECTOR), `PhysicalDeviceDetection`, classification de plateforme, provenance et portée, profil immuable/versionné. L'état détecté exact reste UNKNOWN sans preuve fournisseur ou essai physique.
 - [ ] Compléter la persistance hôte de la sélection au premier lancement et son édition dans les réglages, sans migration destructive. La détection écran/EDID/Leanback/paquet/TV input ne sert qu'à la présélection ; le mode AUTOMATIC ne doit pas convertir un indice en type exact.
 - [x] Tests JVM initiaux : UNKNOWN ne choisit aucun type ; les indices package/API ne prouvent pas la famille physique ; choix utilisateur versionné séparément ; effacement du choix revient à la détection sans la détruire.
-- [ ] Étendre les tests à expiration de choix, changement de profil sans perte de données hôte, et matrice UI PROVEN/ABSENT/UNKNOWN selon pertinence sémantique.
+- [x] Tests JVM complémentaires : expiration d'un choix explicite sans effacer la preuve détectée ; changement/effacement de sélection sans perte de plateforme ni de capacités détectées.
+- [ ] Tests de matrice UI PROVEN/ABSENT/UNKNOWN selon pertinence sémantique.
 - [ ] Profils fixtures : TDSystems K58DLJ12US (Realtek / Android 9 AOSP non certifié / Zeasn), Xiaomi TV Box S 3e gen (Android 14 / Google TV), projecteur générique sans capacités supposées, Fire TV non identifiée.
 
 ### Lot B — Diagnostic et bootstrap

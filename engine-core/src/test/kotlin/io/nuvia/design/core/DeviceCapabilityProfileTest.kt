@@ -394,4 +394,72 @@ class DeviceCapabilityProfileTest {
             )
         }
     }
+
+    @Test
+    fun expiredUserPhysicalSelectionResolvesToUnknownWithoutChangingDetectedEvidence() {
+        val detected = PhysicalDeviceDetection(
+            PhysicalDeviceKind.OPERATOR_STB,
+            evidence = evidence(source = CapabilityEvidenceSource.PROVIDER_CONFIRMED),
+        )
+        val profile = DeviceCapabilityProfile.detected(
+            platform = PlatformAssessment.unknown("Platform remains independently classified."),
+            physicalDevice = detected,
+        )
+        val selected = profile.withPhysicalDeviceSelection(
+            PhysicalDeviceSelection.PROJECTOR,
+            evidence(
+                source = CapabilityEvidenceSource.USER_SELECTION,
+                scope = CapabilityEvidenceScope.USER_CONFIGURATION,
+                observedAt = 1_000L,
+                validUntil = 1_500L,
+            ),
+        )
+
+        assertEquals(PhysicalDeviceKind.PROJECTOR, selected.physicalDeviceKindAt(1_500L))
+        assertEquals(PhysicalDeviceKind.UNKNOWN, selected.physicalDeviceKindAt(1_501L))
+        assertEquals(PhysicalDeviceSelection.PROJECTOR, selected.physicalDeviceSelection)
+        assertEquals(detected, selected.detectedPhysicalDevice)
+        assertEquals(PhysicalDeviceKind.OPERATOR_STB, selected.clearPhysicalDeviceSelection().physicalDeviceKindAt(1_501L))
+    }
+
+    @Test
+    fun changingAndClearingPhysicalSelectionPreservesAllDetectedProfileData() {
+        val detectedPlatform = PlatformAssessment(
+            PlatformClassification.AOSP_NON_CERTIFIED,
+            evidence = evidence(source = CapabilityEvidenceSource.PHYSICAL_TEST),
+        )
+        val detectedPhysical = PhysicalDeviceDetection(
+            PhysicalDeviceKind.TELEVISION,
+            evidence = evidence(source = CapabilityEvidenceSource.PROVIDER_CONFIRMED),
+        )
+        val detectedCapabilities = mapOf(
+            DeviceCapability.HDMI_INPUT to CapabilityAssessment(
+                CapabilityStatus.SUPPORTED,
+                evidence = evidence(source = CapabilityEvidenceSource.SYSTEM_API),
+            ),
+            DeviceCapability.DVB_TUNER to CapabilityAssessment.unknown("No tuner proof."),
+        )
+        val profile = DeviceCapabilityProfile.detected(
+            platform = detectedPlatform,
+            physicalDevice = detectedPhysical,
+            capabilities = detectedCapabilities,
+        )
+        val selectedBox = profile.withPhysicalDeviceSelection(
+            PhysicalDeviceSelection.BOX_OR_HDMI_STICK,
+            evidence(source = CapabilityEvidenceSource.USER_SELECTION, scope = CapabilityEvidenceScope.USER_CONFIGURATION),
+        )
+        val selectedProjector = selectedBox.withPhysicalDeviceSelection(
+            PhysicalDeviceSelection.PROJECTOR,
+            evidence(source = CapabilityEvidenceSource.USER_SELECTION, scope = CapabilityEvidenceScope.USER_CONFIGURATION),
+        )
+        val restoredAutomatic = selectedProjector.clearPhysicalDeviceSelection()
+
+        assertEquals(3L, restoredAutomatic.version)
+        assertEquals(detectedPlatform, restoredAutomatic.detectedPlatform)
+        assertEquals(detectedPhysical, restoredAutomatic.detectedPhysicalDevice)
+        assertEquals(detectedCapabilities, restoredAutomatic.detectedCapabilities)
+        assertEquals(PhysicalDeviceKind.TELEVISION, restoredAutomatic.physicalDeviceKindAt(1_001L))
+        assertEquals(PhysicalDeviceKind.BOX_OR_HDMI_STICK, selectedBox.physicalDeviceKindAt(1_001L))
+        assertEquals(PhysicalDeviceKind.PROJECTOR, selectedProjector.physicalDeviceKindAt(1_001L))
+    }
 }
