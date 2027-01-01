@@ -267,8 +267,15 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?) {
                 .background(Brush.linearGradient(listOf(Ink, Color(0xFF101D32), Color(0xFF17283C))))
                 .padding(horizontal = 64.dp, vertical = 36.dp)
         ) {
+            val verticalRail = tabPresentation.placement == TabBarPlacement.START || tabPresentation.placement == TabBarPlacement.END
             Column(
-                Modifier.fillMaxSize(),
+                Modifier.fillMaxSize().then(
+                    when (tabPresentation.placement) {
+                        TabBarPlacement.START -> Modifier.padding(start = 184.dp)
+                        TabBarPlacement.END -> Modifier.padding(end = 184.dp)
+                        else -> Modifier
+                    },
+                ),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 Row(
@@ -330,43 +337,46 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?) {
                     },
                 )
 
-                EngineTabPresentationSurface(
-                    tokens = tabPresentation,
-                    modifier = Modifier.fillMaxWidth().height(68.dp),
-                ) {
-                    EngineTabBar(
-                    tabs = tabs,
-                    navigation = navigation,
-                    onNavigationChange = { next ->
-                        if (next.selectedTabId != navigation.selectedTabId) {
-                            navigation.selectedTabId?.let(::saveViewport)
-                        }
-                        navigation = next
-                    },
-                    policy = TabFocusPolicy.FOCUS_SELECT,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = EngineTabBarDefaults.colors(
-                        selectedContainer = Accent.copy(alpha = 0.18f),
-                        focusedContainer = Accent.copy(alpha = 0.18f),
-                        border = Color(0xFF40536B),
-                        focusedBorder = Accent,
-                        content = Color.White,
-                        selectedContent = Accent,
-                    ),
-                    itemSpacing = 18.dp,
-                    shape = RoundedCornerShape(18.dp),
-                    horizontalPadding = 28.dp,
-                    verticalPadding = 18.dp,
-                    fontSize = 18.sp,
-                    requestInitialFocus = true,
-                    selectedTabFocusRequester = selectedTabFocusRequester,
-                    onTabFocus = { id ->
-                        tabBarHasFocus = true
-                        Log.i(TAG, "focused_tab=$id;selected_tab=$id")
-                    },
-                    )
+                if (!verticalRail) {
+                    EngineTabPresentationSurface(
+                        tokens = tabPresentation,
+                        modifier = Modifier.fillMaxWidth().height(68.dp),
+                    ) {
+                        EngineTabBar(
+                        tabs = tabs,
+                        navigation = navigation,
+                        onNavigationChange = { next ->
+                            if (next.selectedTabId != navigation.selectedTabId) {
+                                navigation.selectedTabId?.let(::saveViewport)
+                            }
+                            navigation = next
+                        },
+                        policy = TabFocusPolicy.FOCUS_SELECT,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = EngineTabBarDefaults.colors(
+                            selectedContainer = Accent.copy(alpha = 0.18f),
+                            focusedContainer = Accent.copy(alpha = 0.18f),
+                            border = Color(0xFF40536B),
+                            focusedBorder = Accent,
+                            content = Color.White,
+                            selectedContent = Accent,
+                        ),
+                        itemSpacing = 18.dp,
+                        shape = RoundedCornerShape(18.dp),
+                        horizontalPadding = 28.dp,
+                        verticalPadding = 18.dp,
+                        fontSize = 18.sp,
+                        requestInitialFocus = true,
+                        selectedTabFocusRequester = selectedTabFocusRequester,
+                        onTabFocus = { id ->
+                            tabBarHasFocus = true
+                            Log.i(TAG, "focused_tab=$id;selected_tab=$id")
+                        },
+                        )
+                    }
+    
+    
                 }
-
                 Row(
                     Modifier.fillMaxWidth().weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(30.dp),
@@ -571,6 +581,36 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?) {
                         Text("Mémoire viewport LRU : ${viewportMemory.size()}/${tabs.size} onglets", color = Accent, fontSize = 15.sp)
                         Text("API Android TV indépendante de Nuvia TV", color = Muted, fontSize = 15.sp)
                     }
+                }
+            }
+            if (verticalRail) {
+                EngineTabPresentationSurface(tokens = tabPresentation, modifier = Modifier.fillMaxSize()) {
+                    EngineTabBar(
+                        tabs = tabs,
+                        navigation = navigation,
+                        onNavigationChange = { next ->
+                            if (next.selectedTabId != navigation.selectedTabId) next.selectedTabId?.let(::saveViewport)
+                            navigation = next
+                        },
+                        policy = TabFocusPolicy.FOCUS_SELECT,
+                        modifier = Modifier.width(180.dp).fillMaxHeight(),
+                        colors = EngineTabBarDefaults.colors(
+                            selectedContainer = Accent.copy(alpha = 0.18f),
+                            focusedContainer = Accent.copy(alpha = 0.18f),
+                            border = Color(0xFF40536B),
+                            focusedBorder = Accent,
+                            content = Color.White,
+                            selectedContent = Accent,
+                        ),
+                        itemSpacing = 18.dp,
+                        shape = RoundedCornerShape(18.dp),
+                        horizontalPadding = 28.dp,
+                        verticalPadding = 18.dp,
+                        fontSize = 18.sp,
+                        requestInitialFocus = true,
+                        selectedTabFocusRequester = selectedTabFocusRequester,
+                        onTabFocus = { id -> tabBarHasFocus = true; Log.i(TAG, "focused_tab=$id;selected_tab=$id") },
+                    )
                 }
             }
         }
