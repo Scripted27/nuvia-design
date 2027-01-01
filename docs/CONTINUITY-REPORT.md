@@ -304,3 +304,11 @@ PR #3 reste draft/non fusionnée. Main demeure `812255faeb2f6c3832fbbb051b122ea5
 - Probe additionnel des deux smokes : sélection BOX, redémarrage, modification PROJECTEUR, redémarrage, retour AUTOMATIC/UNKNOWN, redémarrage. Vérification du record effectivement écrit et de deux fichiers fixtures indépendants (bibliothèque et historique). Le probe ne vide pas les données de l'application et ne contourne pas l'UI.
 - Le benchmark existant reste inchangé ; la mesure de démarrage à froid du processus intervient après le nouveau parcours d'onboarding, ce qui doit être signalé dans les comparaisons de startup.
 - Le probe doit réussir en CI API35 et API36 avant toute validation de ce parcours. Les fixtures ne sont pas la bibliothèque réelle de l'application de distribution. Aucun essai physique n'est revendiqué.
+
+### Résultat exact de l'incrément UI et correctif de visibilité TV
+
+- SHA `9362f1b2bd413b73f855ad71916cdd0ffaa0092e` : push `53138698271` (job `164551317845`) et pull_request `53138704866` (job `164551337113`), tous deux FAILURE à l'étape 12. Étapes 1–11 et 13 vertes dans les deux événements.
+- Assertion exacte : `Visible UI text not found: 'Type physique : Box ou clé HDMI'`. Compilation et probe mobile réussis. Le fichier `artifacts/physical-selection-proof.txt` de l'artefact push prouve les révisions 1/2/3, les trois redémarrages et la préservation des deux fixtures.
+- Artefacts d'échec : push `18400929407` (27,026320 Mo ; SHA-256 `a070586cb5ea1ee508091a6e2ff9b3e0c77520ea8c139d3360f2811db450cd40`, ZIP téléchargé et empreinte vérifiée), PR `18401581937` (27,024559 Mo ; SHA-256 `cc02097a00802573e59d2964f9d299882ebd0795b0e7312c9151ec14891b4877`).
+- La hiérarchie TV d'échec confirme que le panneau inférieur est coupé : en 1920×1080, seule son entête CONTRATS MOTEUR est visible au voisinage de y=944–992. Le bouton de choix n'est pas présent dans la zone accessible. Correctif : placer l'action du profil physique dans l'en-tête visible de l'onglet Réglages sur TV, sans changer le placement mobile ni le probe.
+- Aucun test retiré/affaibli ; aucune modification des seuils. Attente du double résultat du SHA correctif avant de poursuivre.

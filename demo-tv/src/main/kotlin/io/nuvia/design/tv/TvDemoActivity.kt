@@ -337,14 +337,22 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?, initialPlacement: TabBarPlaceme
                             fontWeight = FontWeight.Bold,
                         )
                     }
-                    Text(
-                        "DÉMO TV AUTONOME",
-                        Modifier.background(Panel, RoundedCornerShape(24.dp))
-                            .padding(horizontal = 24.dp, vertical = 14.dp),
-                        color = Accent,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    if (selected.id == "settings") {
+                        // The lower contract panel can be clipped on a 960×540 dp TV.
+                        // Keep this essential settings action within the visible header.
+                        Button(onClick = physicalSelection::showChooser) {
+                            Text("Type physique : ${physicalSelection.summary}")
+                        }
+                    } else {
+                        Text(
+                            "DÉMO TV AUTONOME",
+                            Modifier.background(Panel, RoundedCornerShape(24.dp))
+                                .padding(horizontal = 24.dp, vertical = 14.dp),
+                            color = Accent,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
 
                 HeroBanner(
@@ -544,11 +552,6 @@ private fun TvDemoScreen(fixtureBitmap: Bitmap?, initialPlacement: TabBarPlaceme
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(24.dp),
                     ) {
                         Text("CONTRATS MOTEUR", color = Accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        if (selected.id == "settings") {
-                            Button(onClick = physicalSelection::showChooser) {
-                                Text("Type physique : ${physicalSelection.summary}")
-                            }
-                        }
                         EngineCustomizationPanel(
                             appearance = appearance, onAppearanceChange = { appearance = it },
                             palette = palette, onPaletteChange = { palette = it },
