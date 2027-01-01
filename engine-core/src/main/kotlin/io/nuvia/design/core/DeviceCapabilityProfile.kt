@@ -19,6 +19,66 @@ enum class PlatformClassification {
     UNKNOWN,
 }
 
+/** Exact physical families are a user choice or a provider/physical-test proof, never a package guess. */
+enum class PhysicalDeviceKind {
+    BOX_OR_HDMI_STICK,
+    TELEVISION,
+    OPERATOR_STB,
+    PROJECTOR,
+    UNKNOWN,
+}
+
+/** First-run preference. AUTOMATIC does not authorize guessing an unknown physical family. */
+enum class PhysicalDeviceSelection {
+    AUTOMATIC,
+    BOX_OR_HDMI_STICK,
+    TELEVISION,
+    OPERATOR_STB,
+    PROJECTOR,
+}
+
+/**
+ * Physical-family detection is deliberately stricter than platform detection:
+ * public Android APIs do not reliably distinguish boxes, integrated TVs,
+ * operator STBs and projectors. Known values therefore require provider or
+ * reproducible physical-test evidence.
+ */
+data class PhysicalDeviceDetection(
+    val kind: PhysicalDeviceKind,
+    val evidence: CapabilityEvidence? = null,
+    val reason: String? = null,
+) {
+    init {
+        if (kind == PhysicalDeviceKind.UNKNOWN) {
+            require(!reason.isNullOrBlank()) { "Unknown physical device kind requires a reason." }
+        } else {
+            require(evidence != null) { "Known physical device kind requires evidence." }
+            require(
+                evidence.source == CapabilityEvidenceSource.PROVIDER_CONFIRMED ||
+                    evidence.source == CapabilityEvidenceSource.PHYSICAL_TEST,
+            ) { "Physical family requires provider confirmation or a reproducible physical test." }
+        }
+    }
+
+    fun effectiveAt(nowEpochMillis: Long): PhysicalDeviceDetection {
+        if (kind == PhysicalDeviceKind.UNKNOWN) return this
+        val observed = requireNotNull(evidence)
+        val invalidity = observed.invalidityReasonAt(nowEpochMillis) ?: return this
+        return unknown(invalidity, observed)
+    }
+
+    companion object {
+        fun unknown(
+            reason: String,
+            evidence: CapabilityEvidence? = null,
+        ): PhysicalDeviceDetection = PhysicalDeviceDetection(
+            kind = PhysicalDeviceKind.UNKNOWN,
+            evidence = evidence,
+            reason = reason,
+        )
+    }
+}
+
 /** Optional platform capabilities understood by the host and the TV UI. */
 enum class DeviceCapability {
     HDMI_INPUT,
@@ -218,6 +278,9 @@ data class PlatformOverride(
 class DeviceCapabilityProfile private constructor(
     val version: Long,
     val detectedPlatform: PlatformAssessment,
+    val detectedPhysicalDevice: PhysicalDeviceDetection,
+    val physicalDeviceSelection: PhysicalDeviceSelection,
+    val physicalDeviceSelectionEvidence: CapabilityEvidence?,
     detectedCapabilities: Map<DeviceCapability, CapabilityAssessment>,
     capabilityOverrides: Map<DeviceCapability, CapabilityOverride>,
     val platformOverride: PlatformOverride?,
@@ -229,6 +292,19 @@ class DeviceCapabilityProfile private constructor(
 
     init {
         require(version >= 0L) { "Profile version must not be negative." }
+        require(
+            physicalDeviceSelection == PhysicalDeviceSelection.AUTOMATIC ||
+                physicalDeviceSelectionEvidence?.source == CapabilityEvidenceSource.USER_SELECTION ||
+                physicalDeviceSelectionEvidence?.source == CapabilityEvidenceSource.MANUAL_OVERRIDE,
+        ) { "A non-automatic physical-device selection requires explicit user evidence." }
+        require(
+            physicalDeviceSelection == PhysicalDeviceSelection.AUTOMATIC ||
+                physicalDeviceSelectionEvidence != null,
+        ) { "A non-automatic physical-device selection requires evidence." }
+        require(
+            physicalDeviceSelection == PhysicalDeviceSelection.AUTOMATIC ||
+                physicalDeviceSelectionEvidence?.isValidAt(Long.MAX_VALUE) != null,
+        ) { "Selected physical-device evidence must be present." }
         require(
             detectedPlatform.evidence?.source != CapabilityEvidenceSource.PACKAGE_HINT ||
                 detectedPlatform.classification == PlatformClassification.UNKNOWN,
@@ -246,6 +322,63 @@ class DeviceCapabilityProfile private constructor(
             return override.asAssessment()
         }
         return detectedPlatform.effectiveAt(nowEpochMillis)
+    }
+
+    /**
+     * Resolves the selected physical family. Explicit user choice wins; AUTOMATIC
+     * only uses a still-valid provider/physical-test classification.
+     */
+    fun physicalDeviceKindAt(nowEpochMillis: Long): PhysicalDeviceKind {
+        val selected = when (physicalDeviceSelection) {
+            PhysicalDeviceSelection.AUTOMATIC -> PhysicalDeviceKind.UNKNOWN
+            PhysicalDeviceSelection.BOX_OR_HDMI_STICK -> PhysicalDeviceKind.BOX_OR_HDMI_STICK
+            PhysicalDeviceSelection.TELEVISION -> PhysicalDeviceKind.TELEVISION
+            PhysicalDeviceSelection.OPERATOR_STB -> PhysicalDeviceKind.OPERATOR_STB
+            PhysicalDeviceSelection.PROJECTOR -> PhysicalDeviceKind.PROJECTOR
+        }
+        if (selected != PhysicalDeviceKind.UNKNOWN &&
+            physicalDeviceSelectionEvidence?.isValidAt(nowEpochMillis) == true
+        ) return selected
+        if (physicalDeviceSelection != PhysicalDeviceSelection.AUTOMATIC) {
+            return PhysicalDeviceKind.UNKNOWN
+        }
+        return detectedPhysicalDevice.effectiveAt(nowEpochMillis).kind
+    }
+
+    /** Returns a new immutable profile carrying the user's first-run/settings choice. */
+    fun withPhysicalDeviceSelection(
+        selection: PhysicalDeviceSelection,
+        evidence: CapabilityEvidence,
+    ): DeviceCapabilityProfile {
+        require(
+            evidence.source == CapabilityEvidenceSource.USER_SELECTION ||
+                evidence.source == CapabilityEvidenceSource.MANUAL_OVERRIDE,
+        ) { "Physical-device selection requires explicit user-selection evidence." }
+        return nextVersion(
+            detectedPlatform = detectedPlatform,
+            detectedPhysicalDevice = detectedPhysicalDevice,
+            physicalDeviceSelection = selection,
+            physicalDeviceSelectionEvidence = evidence,
+            detectedCapabilities = detectedCapabilities,
+            capabilityOverrides = capabilityOverrides,
+            platformOverride = platformOverride,
+        )
+    }
+
+    /** Reset to AUTOMATIC; the original detection evidence remains untouched. */
+    fun clearPhysicalDeviceSelection(): DeviceCapabilityProfile {
+        if (physicalDeviceSelection == PhysicalDeviceSelection.AUTOMATIC &&
+            physicalDeviceSelectionEvidence == null
+        ) return this
+        return nextVersion(
+            detectedPlatform = detectedPlatform,
+            detectedPhysicalDevice = detectedPhysicalDevice,
+            physicalDeviceSelection = PhysicalDeviceSelection.AUTOMATIC,
+            physicalDeviceSelectionEvidence = null,
+            detectedCapabilities = detectedCapabilities,
+            capabilityOverrides = capabilityOverrides,
+            platformOverride = platformOverride,
+        )
     }
 
     /** Effective capability assessment; absent, unknown, and expired observations stay disabled. */
@@ -278,6 +411,9 @@ class DeviceCapabilityProfile private constructor(
         updated[capability] = CapabilityOverride(status, reason, evidence)
         return nextVersion(
             detectedPlatform = detectedPlatform,
+            detectedPhysicalDevice = detectedPhysicalDevice,
+            physicalDeviceSelection = physicalDeviceSelection,
+            physicalDeviceSelectionEvidence = physicalDeviceSelectionEvidence,
             detectedCapabilities = detectedCapabilities,
             capabilityOverrides = updated,
             platformOverride = platformOverride,
@@ -312,6 +448,9 @@ class DeviceCapabilityProfile private constructor(
         if (platformOverride == null) return this
         return nextVersion(
             detectedPlatform = detectedPlatform,
+            detectedPhysicalDevice = detectedPhysicalDevice,
+            physicalDeviceSelection = physicalDeviceSelection,
+            physicalDeviceSelectionEvidence = physicalDeviceSelectionEvidence,
             detectedCapabilities = detectedCapabilities,
             capabilityOverrides = capabilityOverrides,
             platformOverride = null,
@@ -320,6 +459,9 @@ class DeviceCapabilityProfile private constructor(
 
     private fun nextVersion(
         detectedPlatform: PlatformAssessment,
+        detectedPhysicalDevice: PhysicalDeviceDetection,
+        physicalDeviceSelection: PhysicalDeviceSelection,
+        physicalDeviceSelectionEvidence: CapabilityEvidence?,
         detectedCapabilities: Map<DeviceCapability, CapabilityAssessment>,
         capabilityOverrides: Map<DeviceCapability, CapabilityOverride>,
         platformOverride: PlatformOverride?,
@@ -328,6 +470,9 @@ class DeviceCapabilityProfile private constructor(
         return DeviceCapabilityProfile(
             version = version + 1L,
             detectedPlatform = detectedPlatform,
+            detectedPhysicalDevice = detectedPhysicalDevice,
+            physicalDeviceSelection = physicalDeviceSelection,
+            physicalDeviceSelectionEvidence = physicalDeviceSelectionEvidence,
             detectedCapabilities = detectedCapabilities,
             capabilityOverrides = capabilityOverrides,
             platformOverride = platformOverride,
@@ -338,6 +483,9 @@ class DeviceCapabilityProfile private constructor(
         other is DeviceCapabilityProfile &&
             version == other.version &&
             detectedPlatform == other.detectedPlatform &&
+            detectedPhysicalDevice == other.detectedPhysicalDevice &&
+            physicalDeviceSelection == other.physicalDeviceSelection &&
+            physicalDeviceSelectionEvidence == other.physicalDeviceSelectionEvidence &&
             detectedCapabilities == other.detectedCapabilities &&
             capabilityOverrides == other.capabilityOverrides &&
             platformOverride == other.platformOverride
@@ -345,6 +493,9 @@ class DeviceCapabilityProfile private constructor(
     override fun hashCode(): Int {
         var result = version.hashCode()
         result = 31 * result + detectedPlatform.hashCode()
+        result = 31 * result + detectedPhysicalDevice.hashCode()
+        result = 31 * result + physicalDeviceSelection.hashCode()
+        result = 31 * result + (physicalDeviceSelectionEvidence?.hashCode() ?: 0)
         result = 31 * result + detectedCapabilities.hashCode()
         result = 31 * result + capabilityOverrides.hashCode()
         result = 31 * result + (platformOverride?.hashCode() ?: 0)
@@ -353,6 +504,7 @@ class DeviceCapabilityProfile private constructor(
 
     override fun toString(): String =
         "DeviceCapabilityProfile(version=$version, detectedPlatform=$detectedPlatform, " +
+            "detectedPhysicalDevice=$detectedPhysicalDevice, physicalDeviceSelection=$physicalDeviceSelection, " +
             "detectedCapabilities=$detectedCapabilities, capabilityOverrides=$capabilityOverrides, " +
             "platformOverride=$platformOverride)"
 
@@ -369,6 +521,11 @@ class DeviceCapabilityProfile private constructor(
         /** Creates a detected snapshot; incoming maps are defensively copied. */
         fun detected(
             platform: PlatformAssessment,
+            physicalDevice: PhysicalDeviceDetection = PhysicalDeviceDetection.unknown(
+                "No exact physical-family API proof is available.",
+            ),
+            physicalDeviceSelection: PhysicalDeviceSelection = PhysicalDeviceSelection.AUTOMATIC,
+            physicalDeviceSelectionEvidence: CapabilityEvidence? = null,
             capabilities: Map<DeviceCapability, CapabilityAssessment> = emptyMap(),
             version: Long = 0L,
         ): DeviceCapabilityProfile {
@@ -376,6 +533,9 @@ class DeviceCapabilityProfile private constructor(
             return DeviceCapabilityProfile(
                 version = version,
                 detectedPlatform = platform,
+                detectedPhysicalDevice = physicalDevice,
+                physicalDeviceSelection = physicalDeviceSelection,
+                physicalDeviceSelectionEvidence = physicalDeviceSelectionEvidence,
                 detectedCapabilities = capabilities,
                 capabilityOverrides = emptyMap(),
                 platformOverride = null,
