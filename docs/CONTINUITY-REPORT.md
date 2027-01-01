@@ -1,49 +1,73 @@
 # Rapport maître de continuité — Nuvia Design Engine
 
-Dernière mise à jour : 2027-01-01 (UTC, CI GitHub Actions).
+Dernière vérification GitHub : 2027-01-01.
 
-## État GitHub vérifié
+## Gouvernance et état exact
 
 - Dépôt : `Scripted27/nuvia-design`.
 - Branche : `feat/core-contracts-prototype`.
-- PR #3 : ouverte, brouillon, non fusionnée.
-- Tête vérifiée après le lot flou : `e7f1a5529a2c76a1cc6765cef7bb5da74daf0d08`.
-- `main` inchangée : `812255faeb2f6c3832fbbb051b122ea5e5fe00b2`.
-- Aucun commit direct sur `main`, aucune fusion, aucun seuil relevé, aucun test supprimé/affaibli.
+- PR #3 : ouverte, draft, non fusionnée.
+- Tête vérifiée : `13784b17b57c7042d7f5e9718a2d55131c87bd0e`.
+- `main` intacte : `812255faeb2f6c3832fbbb051b122ea5e5fe00b2`.
+- Aucun commit direct sur main, aucune fusion, aucun achat.
+- Aucun seuil relevé, aucun test supprimé ou affaibli.
 
-## Lots déjà validés et contexte immédiat
+## Lots images et Hero déjà exécutés
 
-- Pipeline images Android relié au `PrefetchCoordinator` unique : commit `1523e9d961806dbe145d41df7269a2543290dec3`, push run `53063590984` SUCCESS, PR run `53063596468` SUCCESS.
-- Démo TV utilise le pipeline pour décoder une image locale : preuve `image_pipeline_ready width=320;height=180;decoded_bytes=230400`.
-- Remplacement de la fixture PNG invalide : commit `2b97a91fcf13f23e002a047650a6ec3efe7d038e`; push `53066467463` et PR `53066471557` SUCCESS.
-- Nouveau composant fenêtre de menu avec flou arrière natif Android 12+ : commit `b43110ccb9da4994954377f590be293ac5fce29b`. La première CI a révélé deux erreurs d'import/unités, corrigées sans modifier les seuils/tests dans `e7f1a5529a2c76a1cc6765cef7bb5da74daf0d08`.
-- Le composant `EngineBackdropMenuDialog` active `FLAG_BLUR_BEHIND` et `Window.setBackgroundBlurRadius` sur la fenêtre de dialogue Android 12+ ; sinon le contrat résout explicitement vers une surface opaque. Ce lot ne prétend pas encore à une capture visuelle du flou natif déclenché sur appareil.
+- `1523e9d961806dbe145d41df7269a2543290dec3` : pipeline bitmap Android relié au `PrefetchCoordinator` unique, budget borné et annulation. Push `53063590984` SUCCESS ; PR `53063596468` SUCCESS.
+- `2b97a91fcf13f23e002a047650a6ec3efe7d038e` : fixture PNG TV remplacée. Push `53066467463` SUCCESS ; PR `53066471557` SUCCESS.
+- La preuve TV du pipeline image : `image_pipeline_ready width=320;height=180;decoded_bytes=230400`.
+- La preuve de rotation Hero précédente : `hero-feature-2, hero-feature-3, hero-feature-1`, intervalle 5 000 ms, crossfade 700 ms.
 
-## CI exacte du lot flou
+## LOT menu flou natif et contraste — CI exacte
 
-- Push run `53075951385`, job `164354260918` : SUCCESS, étapes audit, indépendance, tests/compilation, taille APK, runtime API35, TV API36 et upload toutes réussies.
-- PR run `53075957291`, job `164354385225` : SUCCESS, mêmes étapes.
-- Artefact push `18375927892`, 28 354 946 octets, SHA-256 ZIP `869b663776fb7e1e2be1faf961e3514c0d59665256c3f2991790d3e785197f3d`.
-- Artefact PR `18376915904`, 28 343 408 octets, SHA-256 ZIP `5379e3e1dbcc16f399030c69d15e22b847bd093f4c623442f37b4910e233ea42`.
-- APK TV release non signé : 1 041 939 octets, SHA-256 `e42f04f16aebfe0442d7216ac5d778c2994e21ecd16ec53e7b3661d030777e8f`.
-- Capture TV : 1920×1080, 651 245 octets.
-- TV emulator startup : 4 769 ms Android am-start (host monotonic 6 005.79 ms jusqu'au processus/activité/fenêtre prête).
-- TV mémoire : PSS 80 524 KB, RSS 159 636 KB.
-- Mobile emulator startup : 2 954 ms ; PSS 74 591 KB, RSS 193 944 KB.
-- Hero rotation observée : `hero-feature-2, hero-feature-3, hero-feature-1`, intervalle 5 000 ms, fondu 700 ms.
-- D-pad : Library focus/sélection, restauration `library-item-13`, index 12, offset 210 px.
-- Pipeline image TV : 320×180, 230 400 octets décodés.
-- Benchmark TV émulateur SwiftShader : 480 événements/300 ms, 165.3 s, 1 999 frames, 1 970 janky (98.55 %), p50/p90/p95 73/117/150 ms ; GPU percentiles invalides (bucket overflow 4950 ms). Ne pas présenter ces chiffres comme performance physique.
-- Audit d'indépendance : engine-core 24 fichiers, engine-ui 15, demo-android 2, demo-tv 4 ; 0 finding ; engine-core sans Android/AndroidX/Compose/Nuvia.
+- `b43110ccb9da4994954377f590be293ac5fce29b` : premier ajout du dialogue de flou natif ; première CI a révélé deux imports manquants.
+- `e7f1a5529a2c76a1cc6765cef7bb5da74daf0d08` : correction des imports/unités.
+- Push `53075951385`, job `164354260918` SUCCESS.
+- PR `53075957291`, job `164354385225` SUCCESS.
+- Artefact push `18375927892`, 28 354 946 octets, SHA-256 `869b663776fb7e1e2be1faf961e3514c0d59665256c3f2991790d3e785197f3d`.
+- Artefact PR `18376915904`, 28 343 408 octets, SHA-256 `5379e3e1dbcc16f399030c69d15e22b847bd093f4c623442f37b4910e233ea42`.
+- APK TV non signé : 1 041 939 octets ; SHA-256 `e42f04f16aebfe0442d7216ac5d778c2994e21ecd16ec53e7b3661d030777e8f`.
+- Le dialogue `EngineBackdropMenuDialog` utilise `FLAG_BLUR_BEHIND` et `Window.setBackgroundBlurRadius` sur Android 12+ ; le fallback demandé en flou devient une surface opaque. Le composant est maintenant intégré à la démo TV et mobile.
+- `EngineMenuContrastText` corrige le contraste à partir d'une couleur finale opaque fournie explicitement. Les surfaces translucides sur un fond arbitraire ne peuvent pas promettre un ratio universel sans connaître la composition réelle.
 
-## Limites ouvertes
+## LOT présentation + contrôles interactifs
 
-1. Déclencher le vrai dialogue flouté dans la démo TV et vérifier le rendu sur capture/émulateur Android 12+ ; documenter fallback sur API/renderer non compatibles.
-2. Finaliser le placement effectif des onglets (TOP/BOTTOM/START/END/FLOATING) dans une zone écran réelle et le démontrer sur TV/mobile.
-3. Vérifier le contraste sur la couleur finale réellement composée, y compris arrière-plan variable derrière une surface translucide. Les helpers de contraste exigent une couleur opaque finale explicite.
-4. Ajouter contrôles interactifs unifiés pour les six curseurs d'apparence, couleurs libres, familles/poids/tailles typographiques, onglets et menus, avec aperçu sur les deux démos.
-5. Validation Xiaomi TV Box S physique non exécutée. Voir `docs/MIBOX-VALIDATION.md`.
+Commits :
+- `185749815276f49c725761358158c3c5f01423d9` : dialogue menu, test contraste/repli, intégration initiale des surfaces d'onglets TV/mobile et rapport de continuité. Les runs de ce SHA ont tous deux SUCCESS.
+- `16b3b7665820ebd4728be04a2b4e52f3f57274c8` : première version du panneau de personnalisation ; CI a identifié l'import `dp` manquant.
+- `cb52d90a4539279fc943877ff9ab7cc77c3b217b` : correction exacte de l'import, aucun changement de test/seuil.
+- `13784b17b57c7042d7f5e9718a2d55131c87bd0e` : panneau interactif branché sur les démos Android et Android TV.
 
-## Ordre de reprise
+Le panneau `EngineCustomizationPanel` expose :
+- six curseurs continus : flou, opacité/matérialité, luminosité, contraste, intensité couleur, balance clair/sombre ;
+- sélection de chacun des neuf rôles de couleurs sémantiques et saisie ARGB libre ;
+- famille de police (catalogue système), couleur de texte, graisse et taille ;
+- position/fond/opacité des onglets ;
+- placement, matériau, opacité, rayon de flou et couleur de surface des menus.
+Les callbacks laissent la persistance des thèmes nommés à l'application hôte, pas à engine-core.
 
-Poursuivre sur la branche de travail, par lots courts et CI exacte push + pull_request après chaque SHA. Ne jamais fusionner PR #3 sans approbation explicite. Aucun seuil ne doit être augmenté et aucun test ne doit être retiré/affaibli. Les résultats d'émulateur restent distincts de toute validation physique.
+## CI exacte du SHA 13784b17
+
+- Push `53081325167`, job `164371508763` : SUCCESS.
+- Pull request `53081330094`, job `164371523448` : SUCCESS.
+- Étapes vertes : audits Nuvia read-only, audit d'indépendance, tests core/UI + compilation Compose, taille APK, runtime API35, smoke TV API36/D-pad et upload artefact.
+- Artefact push `18378947064`, 28 389 140 octets, SHA-256 ZIP `98ef9ce480adaf566744571dc53827f9e77cb4d901ab113c834f3f014de10575`.
+- Artefact PR `18378083410`, 28 484 513 octets, SHA-256 ZIP `f4e069770b6a9099811b0724e174d48bdef07e36072e7602f94aed2c45cd683a`.
+- APK TV release non signé : 1 317 099 octets ; SHA-256 `6915cef765329ee7dbe659b40a947a758644961397a035f8b06789e28007db18`.
+- Capture TV : 1920×1080, 585 479 octets. Capture mobile : 257 173 octets.
+- Mobile API35 : startup 3 073 ms ; PSS 81 761 KB ; RSS 204 896 KB.
+- TV API36 : startup host monotonic 5 741.21 ms ; PSS 76 520 KB ; RSS 113 120 KB.
+- TV smoke : D-pad droite focus/sélectionne Library ; viewport rétabli `library-item-13`, index 12, offset 214 px.
+- Indépendance : engine-core 24 sources, engine-ui 17, demo-android 2, demo-tv 4 ; 0 finding ; engine-core sans Android/AndroidX/Compose/Nuvia.
+- Benchmark émulateur SwiftShader uniquement : 480 événements D-pad espacés de 300 ms, 169.6 s, 1 670 frames, 1 656 janky (99.16 %), p50/p90/p95 89/150/150 ms ; percentiles GPU invalides (bucket overflow 4950 ms). Ce n'est pas une mesure de box physique.
+
+## Limites et prochaine action
+
+1. Le dialogue de flou natif est intégré mais le smoke automatisé ne l'ouvre pas encore : aucune capture ne prouve visuellement le flou derrière le dialogue. Ajouter un probe UI qui l'ouvre, vérifie le contenu et capture le fond flouté sur API36 ; vérifier également le fallback opaque sur capacité absente.
+2. La surface d'onglets est intégrée aux deux démos et son token de position est relié au panneau ; toutefois les captures actuelles montrent surtout le mode horizontal supérieur. La position START/END doit passer à une vraie disposition verticale et les cinq placements doivent être validés sur écran complet, pas seulement dans une boîte de 64–68 dp.
+3. Les contrôles interactifs sont visibles et reliés aux états des deux démos ; la capture TV actuelle montre l'interface et l'état du panneau, mais ne constitue pas un test de chaque curseur/entrée couleur. Ajouter des tests de parcours Compose qui changent chaque contrôle et vérifient le rendu résultant.
+4. Le dialogue flouté ne doit pas être décrit comme physiquement validé : CI API36 émulateur uniquement. Xiaomi TV Box S physique non exécutée ; suivre `docs/MIBOX-VALIDATION.md`.
+5. Ajouter un protocole de persistance hôte pour enregistrer/renommer/dupliquer/restaurer les thèmes, sans déplacer stockage profil dans engine-core.
+
+Ne jamais fusionner PR #3 sans approbation explicite. Poursuivre par commits courts, vérifier push et pull_request du SHA exact, garder les tests et seuils intacts.
