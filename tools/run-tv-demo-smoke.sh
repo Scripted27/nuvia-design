@@ -266,7 +266,7 @@ from pathlib import Path
 pkg="io.nuvia.design.demo.tv"; act="io.nuvia.design.tv.TvDemoActivity"
 def adb(*a): return subprocess.run(["adb",*a],check=True,text=True,capture_output=True,timeout=40)
 def launch(extra):
-    args=["shell","am","start","-S"]
+    args=["shell","am","start","-S","-W"]
     for k,v in extra: args += ["--ez" if isinstance(v,bool) else "--es",k,str(v).lower() if isinstance(v,bool) else v]
     args += ["-n",f"{pkg}/{act}"]
     adb(*args); time.sleep(3)
@@ -392,17 +392,27 @@ baseline_ready=False
 baseline_log=""
 for _ in range(40):
     baseline_log=adb("logcat","-d","-s","NuviaDesignTvDemo:I","*:S").stdout
-    if (
-        "test_tab_placement requested=default;effective=TOP" in baseline_log and
-        "focused_tab=home;selected_tab=home" in baseline_log
-    ):
+    if "test_tab_placement requested=default;effective=TOP" in baseline_log:
         baseline_ready=True
         break
     time.sleep(.25)
 if not baseline_ready:
     Path("artifacts/tv-benchmark-focus-start-logcat.txt").write_text(baseline_log)
-    raise SystemExit("TV demo did not return to default TOP placement with Home tab focused.")
-adb("shell","input","keyevent","22"); time.sleep(.5)
+    raise SystemExit("TV demo did not return to default TOP placement.")
+# Re-enter the tab strip through real D-pad navigation, then descend into
+# Library. Do not rely on a one-time initial-focus callback surviving Dialog
+# teardown and Activity recreation.
+adb("shell","input","keyevent","22")
+library_focused=False
+for _ in range(20):
+    baseline_log=adb("logcat","-d","-s","NuviaDesignTvDemo:I","*:S").stdout
+    if "focused_tab=library;selected_tab=library" in baseline_log:
+        library_focused=True
+        break
+    time.sleep(.25)
+if not library_focused:
+    Path("artifacts/tv-benchmark-focus-start-logcat.txt").write_text(baseline_log)
+    raise SystemExit("D-pad RIGHT did not focus the Library tab after the backdrop probes.")
 for _ in range(13):
     adb("shell","input","keyevent","20"); time.sleep(.25)
 baseline_log=adb("logcat","-d","-s","NuviaDesignTvDemo:I","*:S").stdout
