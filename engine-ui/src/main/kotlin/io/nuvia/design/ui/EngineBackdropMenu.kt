@@ -53,8 +53,6 @@ fun EngineBackdropMenuDialog(
 ) {
     if (!visible) return
     require(dimAmount.isFinite() && dimAmount in 0f..1f)
-    val view = LocalView.current
-    val density = LocalDensity.current
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(
@@ -64,6 +62,10 @@ fun EngineBackdropMenuDialog(
             decorFitsSystemWindows = false,
         ),
     ) {
+        // Resolve the dialog's own Compose view, not the Activity view from the
+        // surrounding composition. The dialog owns a separate Android Window.
+        val view = LocalView.current
+        val density = LocalDensity.current
         // Walk the complete View parent chain: DialogWindowProvider is not
         // guaranteed to be the immediate parent of LocalView in every host tree.
         var dialogParent: View? = view
