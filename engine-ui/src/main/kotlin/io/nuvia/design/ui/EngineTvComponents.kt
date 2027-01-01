@@ -93,10 +93,16 @@ private fun Modifier.engineFocusVisual(
 }
 
 @Composable
-private fun rememberInitialFocus(tokens: EngineFocusTokens): FocusRequester {
+private fun rememberInitialFocus(
+    tokens: EngineFocusTokens,
+    enabled: Boolean = true,
+): FocusRequester {
     val requester = remember { FocusRequester() }
-    LaunchedEffect(tokens.requestInitialFocus) {
-        if (tokens.requestInitialFocus) {
+    // Re-run when the component becomes enabled: a frame/button mounted
+    // disabled (loading screen) must still receive its initial focus once
+    // it becomes interactive, instead of losing it forever (NUV-PIS-008).
+    LaunchedEffect(tokens.requestInitialFocus, enabled) {
+        if (tokens.requestInitialFocus && enabled) {
             runCatching { requester.requestFocus() }
         }
     }
@@ -143,7 +149,7 @@ fun EngineButton(
     focusTokens: EngineFocusTokens = EngineFocusTokens(),
 ) {
     var focused by remember { mutableStateOf(false) }
-    val requester = rememberInitialFocus(focusTokens)
+    val requester = rememberInitialFocus(focusTokens, enabled)
     val container = when {
         !enabled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
         selected -> MaterialTheme.colorScheme.primaryContainer
@@ -191,7 +197,7 @@ fun EngineCard(
     artwork: @Composable BoxScope.() -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
-    val requester = rememberInitialFocus(focusTokens)
+    val requester = rememberInitialFocus(focusTokens, enabled)
     Column(
         modifier = modifier
             .width(width)

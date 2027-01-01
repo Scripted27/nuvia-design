@@ -164,7 +164,7 @@ fun EngineBackdrop(
         if (tokens.kind == EngineBackdropKind.HOST_CONTENT) {
             hostContent?.invoke(this)
         }
-        val overlay = when (tokens.kind) {
+        val overlay = when (effectiveTokens.kind) {
             EngineBackdropKind.SOLID -> Brush.verticalGradient(listOf(background, background))
             EngineBackdropKind.GRADIENT, EngineBackdropKind.HOST_CONTENT -> Brush.verticalGradient(
                 colors = listOf(
@@ -242,31 +242,33 @@ fun EngineFocusFrame(
 fun EngineAnimatedVisibility(
     visible: Boolean,
     modifier: Modifier = Modifier,
-    tokens: EngineTransitionTokens = EngineTransitionTokens()
-        .resolve(EnginePremium.renderProfile().reduceMotion),
+    tokens: EngineTransitionTokens = EngineTransitionTokens(),
     content: @Composable () -> Unit,
 ) {
-    val spec = tween<Float>(durationMillis = tokens.durationMs)
-    val enter = when (tokens.kind) {
+    // Reduced motion always wins, including over explicit caller tokens
+    // (same rule as EngineFocusFrame, NUV-PIS-006/008).
+    val effectiveTokens = tokens.resolve(EnginePremium.renderProfile().reduceMotion)
+    val spec = tween<Float>(durationMillis = effectiveTokens.durationMs)
+    val enter = when (effectiveTokens.kind) {
         EngineTransitionKind.NONE -> fadeIn(tween(0))
         EngineTransitionKind.FADE -> fadeIn(spec)
-        EngineTransitionKind.SLIDE -> slideInVertically(tween(tokens.durationMs)) {
-            (it * tokens.slideFraction).toInt()
+        EngineTransitionKind.SLIDE -> slideInVertically(tween(effectiveTokens.durationMs)) {
+            (it * effectiveTokens.slideFraction).toInt()
         }
-        EngineTransitionKind.SCALE -> scaleIn(spec, initialScale = tokens.scaleFrom)
-        EngineTransitionKind.FADE_SLIDE -> fadeIn(spec) + slideInVertically(tween(tokens.durationMs)) {
-            (it * tokens.slideFraction).toInt()
+        EngineTransitionKind.SCALE -> scaleIn(spec, initialScale = effectiveTokens.scaleFrom)
+        EngineTransitionKind.FADE_SLIDE -> fadeIn(spec) + slideInVertically(tween(effectiveTokens.durationMs)) {
+            (it * effectiveTokens.slideFraction).toInt()
         }
     }
-    val exit = when (tokens.kind) {
+    val exit = when (effectiveTokens.kind) {
         EngineTransitionKind.NONE -> fadeOut(tween(0))
         EngineTransitionKind.FADE -> fadeOut(spec)
-        EngineTransitionKind.SLIDE -> slideOutVertically(tween(tokens.durationMs)) {
-            (it * tokens.slideFraction).toInt()
+        EngineTransitionKind.SLIDE -> slideOutVertically(tween(effectiveTokens.durationMs)) {
+            (it * effectiveTokens.slideFraction).toInt()
         }
-        EngineTransitionKind.SCALE -> scaleOut(spec, targetScale = tokens.scaleFrom)
-        EngineTransitionKind.FADE_SLIDE -> fadeOut(spec) + slideOutVertically(tween(tokens.durationMs)) {
-            (it * tokens.slideFraction).toInt()
+        EngineTransitionKind.SCALE -> scaleOut(spec, targetScale = effectiveTokens.scaleFrom)
+        EngineTransitionKind.FADE_SLIDE -> fadeOut(spec) + slideOutVertically(tween(effectiveTokens.durationMs)) {
+            (it * effectiveTokens.slideFraction).toInt()
         }
     }
     AnimatedVisibility(visible = visible, modifier = modifier, enter = enter, exit = exit) {

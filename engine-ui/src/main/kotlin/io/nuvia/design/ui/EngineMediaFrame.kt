@@ -83,7 +83,7 @@ fun EngineMediaFrame(
 ) {
     var focused by remember { mutableStateOf(false) }
     val requester = remember { FocusRequester() }
-    LaunchedEffect(requestInitialFocus) {
+    LaunchedEffect(requestInitialFocus, focusable, enabled) {
         if (requestInitialFocus && focusable && enabled) {
             runCatching { requester.requestFocus() }
         }
@@ -132,7 +132,21 @@ fun EngineMediaFrame(
                 if (onActivate != null) role = Role.Button
             },
     ) {
-        content()
+        // Lifecycle contract (NUV-PIS-008): host content is composed only
+        // while it can legitimately present or load. IDLE/ERROR/UNAVAILABLE
+        // dispose the slot instead of hiding it under an opaque overlay, so
+        // an AndroidView/TvView/player owned by the host is released and no
+        // residual frame, audio or surface survives behind the fallback.
+        // LOADING/BUFFERING/PAUSED keep the slot: the host is preparing or
+        // holding a presentable frame. Returning to an active state
+        // composes a fresh slot; the host re-creates its surface.
+        if (state == EngineMediaState.PRESENTING ||
+            state == EngineMediaState.LOADING ||
+            state == EngineMediaState.BUFFERING ||
+            state == EngineMediaState.PAUSED
+        ) {
+            content()
+        }
         EngineMediaStateOverlay(state = state, message = stateMessage)
     }
 }
