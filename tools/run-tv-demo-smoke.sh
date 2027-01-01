@@ -266,9 +266,9 @@ from pathlib import Path
 pkg="io.nuvia.design.demo.tv"; act="io.nuvia.design.tv.TvDemoActivity"
 def adb(*a): return subprocess.run(["adb",*a],check=True,text=True,capture_output=True,timeout=40)
 def launch(extra):
-    adb("shell","am","force-stop",pkg)
-    args=["shell","am","start","-n",f"{pkg}/{act}"]
+    args=["shell","am","start","-S"]
     for k,v in extra: args += ["--ez" if isinstance(v,bool) else "--es",k,str(v).lower() if isinstance(v,bool) else v]
+    args += ["-n",f"{pkg}/{act}"]
     adb(*args); time.sleep(3)
 def read_tabs(name):
     adb("shell","uiautomator","dump","/sdcard/nuvia-window.xml")
@@ -286,6 +286,11 @@ def tap(b):
     l,t,r,bt=b; adb("shell","input","tap",str((l+r)//2),str((t+bt)//2)); time.sleep(.6)
 for pos in ("START","END"):
     adb("logcat","-c"); launch([("nuvia.test.tabPlacement",pos)])
+    placement_log=adb("logcat","-d","-s","NuviaDesignTvDemo:I","*:S").stdout
+    Path(f"artifacts/tv-rail-{pos.lower()}-placement-logcat.txt").write_text(placement_log)
+    expected=f"test_tab_placement requested={pos};effective={pos}"
+    if expected not in placement_log:
+        raise SystemExit(f"{pos}: activity did not resolve requested placement; expected {expected!r}; log={placement_log}")
     bounds=read_tabs("tv-rail-"+pos.lower())
     lib,disc=bounds["Bibliothèque"],bounds["Découvrir"]
     cx=lambda b:(b[0]+b[2])//2
