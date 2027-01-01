@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -396,11 +397,12 @@ fun EngineSwitchSetting(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch) {
+                onCheckedChange(it)
+            }
             .padding(horizontal = 24.dp, vertical = 8.dp)
             .semantics {
                 contentDescription = listOfNotNull(label, description).joinToString(", ")
-                role = Role.Switch
             },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -416,7 +418,8 @@ fun EngineSwitchSetting(
             }
         }
         Spacer(modifier = Modifier.width(16.dp))
-        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        // Visual only: the row is the single D-pad focus stop.
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 

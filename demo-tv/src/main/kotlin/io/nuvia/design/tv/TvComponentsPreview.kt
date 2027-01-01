@@ -15,6 +15,8 @@ import io.nuvia.design.core.DesignTokens
 import io.nuvia.design.core.ThemeAppearanceTokens
 import io.nuvia.design.core.ThemeMode
 import io.nuvia.design.ui.EngineButton
+import io.nuvia.design.ui.EngineDialog
+import io.nuvia.design.ui.EngineDialogInitialFocus
 import io.nuvia.design.ui.EngineCard
 import io.nuvia.design.ui.EngineEmptyState
 import io.nuvia.design.ui.EngineRow
@@ -81,6 +83,24 @@ fun TvSettingsPreview() {
             EngineThemePreview(
                 appearance = ThemeAppearanceTokens(blurRadiusDp = 24f, materialOpacity = 0.85f),
                 modifier = Modifier.padding(24.dp),
+            )
+        }
+    }
+}
+
+@Preview(widthDp = 960, heightDp = 540)
+@Composable
+fun TvDialogPreview() {
+    EngineTheme(tokens = DesignTokens(themeMode = ThemeMode.DARK)) {
+        Box(Modifier.fillMaxSize().background(Color(0xFF101418))) {
+            EngineDialog(
+                title = "Confirmer l'action ?",
+                primaryLabel = "Valider",
+                onPrimary = {},
+                secondaryLabel = "Annuler",
+                onSecondary = {},
+                onDismiss = {},
+                initialFocus = EngineDialogInitialFocus.SECONDARY,
             )
         }
     }
