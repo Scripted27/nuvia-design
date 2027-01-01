@@ -61,7 +61,10 @@ class DeviceCapabilityProfileTest {
             capabilities = mapOf(
                 DeviceCapability.NETWORK_STREAM to CapabilityAssessment(
                     CapabilityStatus.SUPPORTED,
-                    evidence = evidence(source = CapabilityEvidenceSource.SYSTEM_API),
+                    evidence = evidence(
+                        source = CapabilityEvidenceSource.SYSTEM_API,
+                        validUntil = 1_500L,
+                    ),
                 ),
             ),
         )
