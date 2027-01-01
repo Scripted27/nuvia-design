@@ -7,7 +7,7 @@ Dernière vérification GitHub : 2027-01-01.
 - Dépôt : `Scripted27/nuvia-design`.
 - Branche : `feat/core-contracts-prototype`.
 - PR #3 : ouverte, draft, non fusionnée.
-- Tête vérifiée : `13784b17b57c7042d7f5e9718a2d55131c87bd0e`.
+- Tête vérifiée au début de cette mise à jour : `c207ed0c647860aad1384d43d3ceabd1287e770f` (les commits documentaires ci-dessous la prolongent sur la même branche).
 - `main` intacte : `812255faeb2f6c3832fbbb051b122ea5e5fe00b2`.
 - Aucun commit direct sur main, aucune fusion, aucun achat.
 - Aucun seuil relevé, aucun test supprimé ou affaibli.
@@ -103,3 +103,44 @@ Ne jamais fusionner PR #3 sans approbation explicite. Poursuivre par commits cou
 
 - PR #3 ouverte, draft, non fusionnée ; main inchangée à `812255faeb2f6c3832fbbb051b122ea5e5fe00b2`.
 - Aucun seuil relevé, aucun test supprimé/affaibli, aucun achat.
+
+
+## Mise à jour du 1er janvier 2027 — D-pad END, flou et compatibilité TV
+
+### État CI exact avant la présente mise à jour documentaire
+
+- HEAD vérifiée : `c207ed0c647860aad1384d43d3ceabd1287e770f`.
+- Push `53111349864` : SUCCESS ; job `164465864855`, étapes 1–13 vertes, dont l'étape 12 Android TV API 36/D-pad.
+- Pull request `53111354570` : SUCCESS ; job `164465803583`, étapes 1–13 vertes, dont l'étape 12 Android TV API 36/D-pad.
+- Artefacts : push `18390942246` (30 450 682 octets, SHA-256 ZIP `d53b77779ff41dd2fd29a2afb4a5badedc9d3ce7edf3801721eb14713246e7a4`) ; PR `18390063174` (30 464 044 octets, SHA-256 ZIP `2ce88ce794e9336cc87bf0fd5b83f0f4478a361ce35090b517b49e936f2823c8`).
+- Étape D-pad END : `test_tab_placement requested=END;effective=END`, `vertical_rail_content_focus_request ... registered=true;accepted=true`, puis focus jusqu'à `library-item-13`, `row=12`. Le probe prouve le transfert de focus et la descente jusqu'à la ligne 13 sur l'émulateur TV API36.
+- Retour au benchmark : le log montre le retour au placement TOP, focus Library par D-pad RIGHT, puis `library-item-13`, `row=12`.
+- Flou API36 : `window_available=true`, `hardware_accelerated=true`, `cross_window_blur_enabled=true`, `effective=BLURRED_PREVIEW`, rayon 22 dp. Le scénario forcé indisponible prouve `effective=OPAQUE`, rayon 0 dp ; ce scénario forcé ne prouve pas que le système avait désactivé le flou.
+- APK TV release de démonstration non signé : 1 317 099 octets ; SHA-256 `129838d7dc89be7871ce4bd92dfdff83be6527c6a25cf0a84ba7b33c78e56eab`. C'est l'APK de démo, pas encore l'APK universel final soumis au budget 4 Mo.
+- Indépendance : engine-core 24 sources, engine-ui 17, demo-android 2, demo-tv 4 ; 0 finding ; les deux démos consomment les deux modules du moteur.
+- Benchmark CI SwiftShader : 480 événements D-pad espacés de 300 ms sur 170,9 s ; 1 690 frames, 1 680 janky (99,41 %), p50 93 ms, p90/p95 150 ms, 11 frames de haute latence d'entrée. Percentiles GPU invalides : 1 690 frames dans le bucket sentinelle 4 950 ms. Ce résultat est mauvais et doit rester visible ; il mesure le rendu logiciel de l'émulateur, pas les performances d'une box physique.
+- L'émulateur TV était configuré en 1920×1080, densité 320, soit 960×540 dp. Cela justifie le canevas logique de référence pour ce profil d'affichage, pas une hypothèse sur toutes les télévisions.
+
+### Intégration du rapport Gemini/Lumo — statut des affirmations
+
+Le corps du rapport a été lu par Lumo, mais ses 42 groupes de sources repliés n'ont pas été audités individuellement. Les corrections spécifiques d'appareils ci-dessous sont donc conservées comme données de projet transmises par Imad/Lumo, pas comme validation indépendante de chaque service fournisseur.
+
+- **Intégré :** capacités prouvées/absentes/inconnues, profil immuable, provenance, surcharge manuelle versionnée et diagnostic préalable à la logique TV.
+- **Intégré :** classification distincte Android TV certifié, AOSP non certifié, Fire OS, TV opérateur et UNKNOWN ; aucun classement par simple nom de produit ou présence de Leanback.
+- **Intégré :** TDSystems K58DLJ12US déclarée Realtek, Android 9 AOSP non certifié, lanceur Zeasn ; services Realtek HDMI/AV/TNT/analogique. Les paquets MediaTek, Homwee, Changhong, dangni et dundas sont explicitement exclus de ce profil.
+- **Intégré :** Xiaomi TV Box S 3e génération Android 14/Google TV ; le problème HOME est traité comme conflit/ordre de priorité du lanceur malgré le rôle HOME, et non comme preuve qu'une déclaration de rôle garantit la touche. Validation physique toujours à faire.
+- **Inconnu maintenu :** modèle et version Fire OS de la Fire TV ; aucune promesse de remplacement ou d'interception HOME.
+- **Intégré :** séparation entrées physiques HDMI/AV, tuners TNT/analogiques et flux réseau ; un seul propriétaire/session Live ; preuve de libération avant plein écran, changement d'onglet, HOME et reprise.
+- **Intégré :** Live entièrement masqué sans source réellement validée ; sélection utilisateur au premier lancement, détection paquet en présélection uniquement, manifeste limité à des `<queries>` précises.
+- **Intégré :** canevas 960×540 dp et marges de sécurité tokenisées, dont les valeurs restent à mesurer par appareil.
+- **Intégré :** un seul APK universel ; budget cible ~4 Mo ; contraintes AAB/Play et pages 16 Ko non importées comme obligations abstraites pour l'APK sideloadé.
+- **Contesté/limité :** la présence d'un paquet fournisseur ne prouve ni un tuner ni une entrée ouvrable ; la certification ne se déduit pas de Leanback ; le rôle HOME ne prouve pas la priorité de la touche ; les mesures SwiftShader (99,41 % janky) ne peuvent pas servir de verdict matériel.
+- **Aucune nouvelle bibliothèque ou version n'a été épinglée.** Toute future version devra être vérifiée dans le dépôt officiel avant ajout.
+
+### Emplacement de la suite dans la file
+
+La conception détaillée est ajoutée à `docs/ARCHITECTURE.md` §11 ; les lots et critères sont ajoutés à `docs/ROADMAP.md`, file transversale « compatibilité launcher et sources TV ». Aucun module Gradle n'est créé à ce stade. Le premier incrément de code après les preuves UI/D-pad en cours sera le contrat Kotlin pur du profil immuable et ses tests ; ensuite seulement diagnostic, sélection source, contrat de session exclusive, adaptateurs Live facultatifs et validation physique.
+
+### Gouvernance
+
+PR #3 reste draft et non fusionnée. `main` reste `812255faeb2f6c3832fbbb051b122ea5e5fe00b2`. Aucun test/seuil n'est supprimé ou affaibli ; aucun achat ni changement de licence.
