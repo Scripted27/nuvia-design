@@ -105,8 +105,9 @@ class EngineLifecycleResilienceInstrumentedTest {
             compose.onNodeWithContentDescription("surface-hote").assertDoesNotExist()
             compose.onNodeWithContentDescription("Cadre cycle de vie").assertIsFocused()
         }
-        // Initial creation + one recreation per return to PRESENTING.
-        assertEquals(4, created)
+        // Initial creation + recreation after ERROR and IDLE (the first
+        // UNAVAILABLE follows PRESENTING directly): balanced disposal.
+        assertEquals(3, created)
         assertEquals(3, disposed)
 
         // Full removal disposes nothing twice (slot already gone).
