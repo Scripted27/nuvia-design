@@ -178,4 +178,40 @@ class ImageCancellationTest {
             assertEquals(3, counters.terminated)
         } finally { coordinator.close() }
     }
+
+    @Test fun sharedKeyCancellationIsSharedAndReRequestRestartsCleanly() {
+        // NUV-PIS-007: documented policy, no refcount. Two screens share one
+        // deduplicated load; closing one scope cancels it for both, and a
+        // fresh request for the same key restarts and caches normally.
+        val started = CountDownLatch(1)
+        val calls = AtomicInteger()
+        val coordinator = PrefetchCoordinator<String, String>(
+            loader = PrefetchLoader { key, token ->
+                if (calls.incrementAndGet() == 1) {
+                    started.countDown()
+                    while (!token.isCancelled) Thread.sleep(2)
+                }
+                PrefetchLoadResult.Ready(key, 1)
+            },
+        )
+        try {
+            val screenA = PrefetchScope()
+            val screenB = PrefetchScope()
+            val a = screenA.track(coordinator.request("shared"))
+            val b = screenB.track(coordinator.request("shared"))
+            assertTrue(started.await(2, TimeUnit.SECONDS))
+            assertEquals(1, calls.get(), "deduplicated: one loader call")
+            screenA.close()
+            assertIs<PrefetchState.Cancelled>(a.completion.get(1, TimeUnit.SECONDS))
+            assertIs<PrefetchState.Cancelled>(b.completion.get(1, TimeUnit.SECONDS))
+            assertEquals(0, coordinator.cachedEntryCount())
+            // Reopening (new scope) and re-requesting the key works cleanly.
+            val reopened = PrefetchScope()
+            val again = reopened.track(coordinator.request("shared"))
+            assertIs<PrefetchState.Ready<String>>(again.completion.get(2, TimeUnit.SECONDS))
+            assertEquals(2, calls.get())
+            assertEquals(1, coordinator.cachedEntryCount())
+            screenB.close(); reopened.close()
+        } finally { coordinator.close() }
+    }
 }

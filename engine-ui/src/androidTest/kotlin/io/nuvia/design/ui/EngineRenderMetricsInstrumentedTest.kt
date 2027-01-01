@@ -66,6 +66,7 @@ class EngineRenderMetricsInstrumentedTest {
     private fun measureProfile(profile: EngineRenderProfile) {
         val sizes = listOf(1280 to 1f, 1920 to 1.5f, 3840 to 2f)
         var sizeIndex by androidx.compose.runtime.mutableStateOf(0)
+        var tick by androidx.compose.runtime.mutableStateOf(0)
         compose.setContent {
             val (widthPx, density) = sizes[sizeIndex]
             CompositionLocalProvider(LocalDensity provides Density(density)) {
@@ -102,7 +103,7 @@ class EngineRenderMetricsInstrumentedTest {
                                 contentDescription = "verre-metrique",
                             ) {
                                 Text(
-                                    "Texte long de mesure premium ".repeat(4),
+                                    "Texte long de mesure premium ".repeat(4) + tick,
                                     Modifier.padding(12.dp),
                                 )
                             }
@@ -114,20 +115,34 @@ class EngineRenderMetricsInstrumentedTest {
                 }
             }
         }
+        // NUV-PIS-007 qualification: one warm-up (excluded), then repeated
+        // samples per profile/resolution so runs are comparable. The timed
+        // span is recomposition + waitForIdle only (assertions outside):
+        // it is NOT a frame time, NOT jank, and heap delta is NOT a leak.
         sizes.forEachIndexed { index, (widthPx, density) ->
-            val heapBeforeKb = usedHeapKb()
-            val startedNs = System.nanoTime()
             compose.runOnIdle { sizeIndex = index }
             compose.waitForIdle()
             compose.onNodeWithContentDescription("hote-metrique").assertIsDisplayed()
             compose.onNodeWithContentDescription("verre-metrique").assertIsDisplayed()
-            val compositionMs = (System.nanoTime() - startedNs) / 1_000_000
+            val samplesMs = mutableListOf<Long>()
+            val heapBeforeKb = usedHeapKb()
+            repeat(REPETITIONS) {
+                val startedNs = System.nanoTime()
+                compose.runOnIdle { tick++ }
+                compose.waitForIdle()
+                samplesMs += (System.nanoTime() - startedNs) / 1_000_000
+            }
+            val sorted = samplesMs.sorted()
             metric(
                 "profile=$profile widthPx=$widthPx density=$density " +
-                    "compositionMs=$compositionMs heapDeltaKb=${usedHeapKb() - heapBeforeKb} " +
-                    "focusAnimationMs=0 backdrop=HOST_CONTENT emulator=swiftshader",
+                    "repetitions=$REPETITIONS samplesMs=${samplesMs.joinToString(",")} " +
+                    "compositionIdleMedianMs=${sorted[sorted.size / 2]} " +
+                    "compositionIdleMinMs=${sorted.first()} compositionIdleMaxMs=${sorted.last()} " +
+                    "heapDeltaKb=${usedHeapKb() - heapBeforeKb} " +
+                    "focusAnimationMs=0 backdrop=HOST_CONTENT emulator=swiftshader " +
+                    "metricKind=composition-plus-idle-not-frame-not-jank",
             )
-            assertTrue(compositionMs >= 0)
+            assertTrue(sorted.first() >= 0)
         }
     }
 
@@ -164,6 +179,8 @@ class EngineRenderMetricsInstrumentedTest {
             file.delete()
         }
     }
+
+    private companion object { const val REPETITIONS = 5 }
 
     private fun usedHeapKb(): Long {
         val runtime = Runtime.getRuntime()
