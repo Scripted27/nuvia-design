@@ -164,7 +164,7 @@ fun EngineBackdrop(
         if (tokens.kind == EngineBackdropKind.HOST_CONTENT) {
             hostContent?.invoke(this)
         }
-        val overlay = when (effectiveTokens.kind) {
+        val overlay = when (tokens.kind) {
             EngineBackdropKind.SOLID -> Brush.verticalGradient(listOf(background, background))
             EngineBackdropKind.GRADIENT, EngineBackdropKind.HOST_CONTENT -> Brush.verticalGradient(
                 colors = listOf(
