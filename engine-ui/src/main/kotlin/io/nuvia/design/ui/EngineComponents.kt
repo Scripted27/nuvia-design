@@ -42,6 +42,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -232,7 +233,17 @@ fun EngineTabBar(
     val navigationTabs = remember(tabs) { tabs.map { TabNavigationEntry(it.id, it.enabled) } }
     LaunchedEffect(requestInitialFocus, requesters, selectedTabFocusRequester) {
         if (requestInitialFocus) {
-            (selectedTabFocusRequester ?: requesters.firstOrNull())?.requestFocus()
+            val initialRequester = selectedTabFocusRequester ?: requesters.firstOrNull()
+            // The focus target can be attached one or more frames after the
+            // composable enters a newly resumed/recreated Activity window.
+            // Retry briefly instead of making a one-shot request too early.
+            for (attempt in 0 until 30) {
+                withFrameNanos { }
+                val accepted = runCatching {
+                    initialRequester?.requestFocus() == true
+                }.getOrDefault(false)
+                if (accepted) break
+            }
         }
     }
 
