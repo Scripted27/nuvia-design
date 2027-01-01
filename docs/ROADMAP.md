@@ -93,3 +93,66 @@ Cette file s'ajoute aux phases existantes ; elle ne remplace ni les preuves UI/D
 8. **Validation matérielle** — Xiaomi physique selon `docs/MIBOX-VALIDATION.md` ; TDSystems seulement avec les services Realtek réellement disponibles et autorisés ; Fire TV après identification. Séparer toujours émulateur SwiftShader, AOSP physique et appareil certifié.
 
 **Critères de sortie :** aucun `UNKNOWN` ne rend une fonction visible ; aucune session Live concurrente ; preuve de libération avant chaque transition ; aucun paquet fournisseur non confirmé ; aucune modification de composant système ; un seul APK ; tests et seuils existants inchangés.
+
+
+## File de livraison — profils TV / box / projecteur et Live
+
+Ce lot est une exigence de conception à livrer, pas une simple piste. Il s'ajoute à la file compatibilité TV précédente. Il ne modifie pas l'ordre des preuves UI/D-pad déjà en cours et ne crée pas de nouveau module Gradle avant d'avoir des contrats et tests qui justifient cette frontière.
+
+### Lot A — Profil appareil et choix utilisateur (premier incrément code)
+
+- [ ] Dans `engine-core`, contrats Kotlin purs : `PhysicalDeviceKind` (TV/BOX/PROJECTOR/UNKNOWN), `PlatformKind`, `EvidenceState` (PROVEN/ABSENT/UNKNOWN), provenance et portée de chaque preuve, `DeviceCapabilityProfile` immuable/versionné.
+- [ ] Séparer les signaux détectés de la forme physique choisie ; détection uniquement en présélection, confirmation au premier lancement et changement ultérieur dans réglages sans réinstallation/perte de données.
+- [ ] Tests : UNKNOWN n'active aucune fonction ; absence reste masquée ; override conserve la preuve d'origine ; migration de préférence conserve bibliothèque/historique ; aucun signal fabricant seul ne force TV/BOX/PROJECTOR.
+- [ ] Profils fixtures : TDSystems K58DLJ12US (Realtek / Android 9 AOSP non certifié / Zeasn), Xiaomi TV Box S 3e gen (Android 14 / Google TV), projecteur générique sans capacités supposées, Fire TV non identifiée.
+
+### Lot B — Diagnostic et bootstrap
+
+- [ ] Écran diagnostic avant toute logique conditionnelle : type physique choisi, plateforme détectée, preuves et inconnues, version/build, HOME, menus accessibles et entrées découvertes.
+- [ ] Détection paquet en présélection seulement ; manifest `<queries>` minimal et précis ; aucune exploration générale.
+- [ ] Tests d'ordre : diagnostic/bootstrap avant menus Live, Projector ou TV ; permissions système/OEM manquantes = UNKNOWN/UNAVAILABLE et repli explicite.
+
+### Lot C — BOX
+
+- [ ] Profil BOX : pas d'entrées physiques ; option, item et raccourci Live entièrement absents (pas grisés) ; aucune option TNT/HDMI/AV.
+- [ ] Héros éditorial classique ; diagnostic HOME MiBox distinguant rôle HOME et réception/priorité réelle de la touche.
+- [ ] Tests UI de non-présence des options Live et TV input sur box.
+
+### Lot D — PROJECTEUR
+
+- [ ] Contrat extensible `ProjectorControlAdapter` avec capacités indépendantes : focus/autofocus, keystone manuel/auto, zoom, alignement, couleur du mur, mode jeu/faible latence, EDID, 3D, protection oculaire, batterie.
+- [ ] Adapter par constructeur uniquement après vérification API/intent/documentation du modèle ; repli vers réglages Android publics si accès direct non prouvé ; action optique masquée si ni API ni réglage accessible.
+- [ ] Projecteur Live seulement si entrée réelle prouvée ; aucun réglage TNT par défaut.
+- [ ] Tests unitaires de capacité facultative, d'adaptateur absent, d'erreur OEM et de fallback. Pas de validation matérielle projecteur avant essai réel.
+
+### Lot E — TELEVISION
+
+- [ ] Découverte runtime des entrées via TV Input Framework accessible et/ou adaptateur OEM autorisé ; conserver IDs, noms natifs, types déclarés, disponibilité, signal, CEC si réellement exposé ; modèle extensible sans liste codée en dur.
+- [ ] Menus TV : registry d'actions de télécommande et raccourcis vers menus système/OEM uniquement accessibles ; routage de touches explicite, sans interception de touches réservées.
+- [ ] Adaptateur TDSystems strictement Realtek : services HDMI/AV/TNT/analogique confirmés ; HDMI-CEC/noms CEC et autres entrées seulement si renvoyés par le firmware/API ; aucun paquet MediaTek/Homwee/Changhong.
+- [ ] Tests avec fausses sources TV : HDMI, tuner, AV, VGA et types inconnus sont affichés par données reçues, pas par enum figée ; CEC absent reste absent ; touche non mappée transmise.
+
+### Lot F — Lecteur Live double moteur et session
+
+- [ ] Interface de lecture physique pilotant le service TV public/OEM ; ne pas décoder soi-même HDMI/AV/TNT.
+- [ ] Interface réseau séparée qui décode les flux réseau ; contrat de présentation commun sans confondre les moteurs.
+- [ ] Session exclusive, propriétaire unique, ACK de libération vérifiable avant plein écran, changement onglet, HOME, pause/arrêt et reprise ; gestion génération/timeout sans démarrage concurrent.
+- [ ] Persister uniquement dernière entrée/chaîne validées ; restaurer au démarrage ; absence/débranchement/sans signal/non autorisé => héros éditorial + badge ; jamais de capture noire comme aperçu.
+- [ ] Tests de concurrence, cycle de vie, restauration, perte de signal, libération, absence de surface et absence de source.
+
+### Lot G — Héros, menus et visibilité
+
+- [ ] Accueil TV : héros Live en fenêtre à la place du héros éditorial, uniquement sur choix explicite et source valide ; bascule de retour éditorial.
+- [ ] Autres onglets : héros éditorial adapté à films/séries/autres catégories, sans être remplacé par Live.
+- [ ] BOX : Live absent de toute l'interface ; PROJECTEUR : Live uniquement si entrée réelle prouvée ; TV : option de réglages seulement si source réelle exploitable.
+- [ ] UI sans entrée / UNKNOWN / débranchée / sans signal / autorisation refusée ; aucun écran noir ni contrôle grisé trompeur.
+
+### Lot H — Géométrie, validation et distribution
+
+- [ ] Canevas 960×540 dp et safe-area tokens, avec mesures/insets/overscan sur chaque appareil ; ne pas inventer les marges.
+- [ ] Compilation/tests unitaires et UI ; APK universel unique ; taille mesurée sur APK complet, cible ~4 Mo ; aucune APK par constructeur.
+- [ ] Preuves distinctes : tests JVM, tests Android/émulateur (API, renderer et logs), APK/artefact avec taille+SHA-256, appareil physique (modèle/build, capture, log et mesures).
+- [ ] MiBox physique : BOX, options Live totalement absentes, comportement HOME ; TDSystems physique : TV, menus/remote, entrées et aperçu Live si l'API Realtek le permet ; projecteur : aucune validation revendiquée avant modèle réel.
+- [ ] Les mesures SwiftShader ne sont jamais présentées comme performances GPU matérielles.
+
+**Ordre de réalisation :** A → B → C → D → E → F → G → H, en conservant la validation D-pad et les autres lots en cours. Les lots C/D/E sont des profils et adaptateurs conditionnels dans le même APK universel. Aucun commit sur `main`, aucune fusion sans accord, aucun test supprimé/affaibli ou seuil relevé.
