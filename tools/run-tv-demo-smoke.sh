@@ -296,11 +296,18 @@ def tap(b):
     l,t,r,bt=b; adb("shell","input","tap",str((l+r)//2),str((t+bt)//2)); time.sleep(.6)
 for pos in ("START","END"):
     adb("logcat","-c"); launch([("nuvia.test.tabPlacement",pos)])
-    placement_log=adb("logcat","-d","-s","NuviaDesignTvDemo:I","*:S").stdout
-    Path(f"artifacts/tv-rail-{pos.lower()}-placement-logcat.txt").write_text(placement_log)
     expected=f"test_tab_placement requested={pos};effective={pos}"
+    placement_log=""
+    # Activity recreation can take several seconds on the SwiftShader TV AVD.
+    # Wait for the placement trace rather than sampling logcat only once.
+    for _ in range(40):
+        placement_log=adb("logcat","-d","-s","NuviaDesignTvDemo:I","*:S").stdout
+        if expected in placement_log:
+            break
+        time.sleep(.25)
+    Path(f"artifacts/tv-rail-{pos.lower()}-placement-logcat.txt").write_text(placement_log)
     if expected not in placement_log:
-        raise SystemExit(f"{pos}: activity did not resolve requested placement; expected {expected!r}; log={placement_log}")
+        raise SystemExit(f"{pos}: activity did not resolve requested placement after 10s; expected {expected!r}; log={placement_log}")
     bounds=read_tabs("tv-rail-"+pos.lower(),pos)
     lib,disc=bounds["Bibliothèque"],bounds["Découvrir"]
     cx=lambda b:(b[0]+b[2])//2
@@ -346,8 +353,15 @@ for mode,force in (("native",False),("fallback",True)):
     log=adb("logcat","-d","-s","NuviaDesignBackdrop:I","*:S").stdout
     Path(f"artifacts/tv-backdrop-{mode}-logcat.txt").write_text(log)
     capability=re.search(r"cross_window_blur_enabled=(true|false)",log)
-    if not capability: raise SystemExit(f"{mode}: runtime blur capability was not recorded; got {log}")
-    native_available=capability.group(1)=="true"
+    window_available=re.search(r"window_available=(true|false)",log)
+    hardware_accelerated=re.search(r"hardware_accelerated=(true|false)",log)
+    if not capability or not window_available or not hardware_accelerated:
+        raise SystemExit(f"{mode}: complete runtime blur capability was not recorded; got {log}")
+    native_available=(
+        capability.group(1)=="true" and
+        window_available.group(1)=="true" and
+        hardware_accelerated.group(1)=="true"
+    )
     expected="effective=OPAQUE" if force or not native_available else "effective=BLURRED_PREVIEW"
     if expected not in log: raise SystemExit(f"{mode}: expected {expected} for cross-window blur capability={native_available}; got {log}")
     radius=re.search(r"radius_dp=([0-9.]+)",log)
@@ -360,7 +374,7 @@ for mode,force in (("native",False),("fallback",True)):
     png=subprocess.run(["adb","exec-out","screencap","-p"],check=True,capture_output=True,timeout=30).stdout
     Path(f"artifacts/tv-backdrop-{mode}.png").write_bytes(png)
     Path(f"artifacts/tv-backdrop-{mode}-proof.txt").write_text(
-        f"api=36\nrequested=BLURRED_PREVIEW\ncross_window_blur_enabled={native_available}\n{expected}\nradius_dp={radius_dp}\nforced_unavailable={force}\n"
+        f"api=36\nrequested=BLURRED_PREVIEW\nwindow_available={window_available.group(1)}\nhardware_accelerated={hardware_accelerated.group(1)}\ncross_window_blur_enabled={capability.group(1)}\nnative_blur_capable={native_available}\n{expected}\nradius_dp={radius_dp}\nforced_unavailable={force}\n"
     )
 print("START/END geometry, vertical D-pad, viewport restore and backdrop resolution probes passed.")
 PY
