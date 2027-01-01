@@ -105,8 +105,8 @@ Ce lot est une exigence de conception à livrer, pas une simple piste. Il s'ajou
 - [x] Persistance hôte du choix premier lancement/réglages dans les deux démos, format versionné et schéma inconnu conservé ; preuves API35/API36 de trois révisions et préservation de fixtures bibliothèque/historique. La migration des données réelles de l'application finale reste non prouvée. Le mode AUTOMATIC ne convertit pas un indice en type exact.
 - [x] Tests JVM initiaux : UNKNOWN ne choisit aucun type ; les indices package/API ne prouvent pas la famille physique ; choix utilisateur versionné séparément ; effacement du choix revient à la détection sans la détruire.
 - [x] Tests JVM complémentaires : expiration d'un choix explicite sans effacer la preuve détectée ; changement/effacement de sélection sans perte de plateforme ni de capacités détectées.
-- [x] Contrat Kotlin et tests de matrice UI PROVEN/ABSENT/UNKNOWN selon pertinence sémantique, expiration, masquage Live BOX/UNKNOWN et source utilisable validée (CI du commit à confirmer).
-- [x] Profils fixtures synthétiques JVM : TDSystems K58DLJ12US (Realtek / Android 9 AOSP non certifié / Zeasn), Xiaomi TV Box S 3e gen (Android 14 / Google TV), projecteur générique sans capacités supposées, Fire TV non identifiée. Aucune preuve physique (CI du commit à confirmer).
+- [x] Contrat Kotlin et tests de matrice UI PROVEN/ABSENT/UNKNOWN selon pertinence sémantique, expiration, masquage Live BOX/UNKNOWN et source utilisable validée (double CI du SHA 5952a21 validée).
+- [x] Profils fixtures synthétiques JVM : TDSystems K58DLJ12US (Realtek / Android 9 AOSP non certifié / Zeasn), Xiaomi TV Box S 3e gen (Android 14 / Google TV), projecteur générique sans capacités supposées, Fire TV non identifiée. Aucune preuve physique (double CI du SHA 5952a21 validée).
 
 ### Lot B — Diagnostic et bootstrap
 
@@ -162,11 +162,11 @@ Ce lot est une exigence de conception à livrer, pas une simple piste. Il s'ajou
 
 ### Lot A2 — Signaux publics, cache et règles UI (à réaliser après stabilisation du contrat physique)
 
-- [ ] Modèle de signal de connexion écran : INTEGRATED / DIRECT / TRANSITIVE / UNKNOWN, nom et EDID facultatifs ; signal indicatif uniquement, jamais preuve de TV/projecteur ou box/STB.
-- [ ] Contrat de provenance/fiabilité distinct pour CDD (TV Android/Leanback), écran externe, EDID, TV Input Framework, CEC et indices package.
-- [ ] Invalidation du cache capacités sur changement d'écran/topologie, entrée TV ou sortie audio ; les événements sont reçus dans la couche Android hôte, engine-core reste pur JVM.
-- [ ] Politique UI à trois états : capacité prouvée = action disponible ; capacité inconnue/absente demandée et pertinente = explication d'indisponibilité ; fonction sans sens pour le profil = complètement masquée. BOX masque toujours Live.
-- [ ] Tests d'événements d'invalidation, de déduplication, d'expiration et d'absence de faux positif après hotplug.
+- [x] Modèle Kotlin de signal de connexion écran : INTEGRATED / DIRECT / TRANSITIVE / UNKNOWN, nom et digest EDID facultatifs ; lecture Android de DeviceProductInfo API31+ si disponible, sinon UNKNOWN. Signal indicatif, jamais classification physique (double CI à confirmer).
+- [x] Contrat Kotlin de provenance et de limite de preuve distinct pour CDD/Leanback, connexion/nom/EDID écran, TV Input Framework, CEC et indices package (double CI à confirmer).
+- [x] Cache JVM générationnel avec invalidation globale et rejet des résultats obsolètes ; listeners publics Android hôtes pour écran, entrée TV et sortie audio. Enregistrement et lecture de signaux testés par le probe, hotplug physique non prouvé (double CI à confirmer).
+- [x] Politique UI à trois états validée par les tests JVM du Lot A (SHA 5952a21), branchement effectif aux futurs menus lors des lots C à G. BOX masque toujours Live.
+- [x] Tests JVM d'événements d'invalidation, de déduplication, d'expiration et de rejet des résultats tardifs. Vérification réelle de hotplug à faire sur matériel (double CI à confirmer).
 
 ### Lots transversaux à réintégrer dans la planification globale
 

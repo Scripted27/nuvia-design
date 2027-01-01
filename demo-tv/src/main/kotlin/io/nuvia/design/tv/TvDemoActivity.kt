@@ -120,6 +120,7 @@ private val Muted = Color(0xFFB2C0D2)
 class TvDemoActivity : ComponentActivity() {
     private lateinit var imagePipeline: AndroidImagePipeline
     private lateinit var physicalSelection: HostPhysicalSelectionController
+    private lateinit var capabilityObserver: HostCapabilityObserver
     private var fixtureBitmap by mutableStateOf<Bitmap?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -152,13 +153,16 @@ class TvDemoActivity : ComponentActivity() {
         val testShowBackdrop = intent.getBooleanExtra("nuvia.test.showBackdrop", false)
         val testForceOpaqueBackdrop = intent.getBooleanExtra("nuvia.test.forceOpaqueBackdrop", false)
         Log.i(TAG, "test_tab_placement requested=${requestedTestPlacement ?: "default"};effective=${testPlacement.name}")
-        physicalSelection = HostPhysicalSelectionController(this)
+        capabilityObserver = HostCapabilityObserver(this)
+        capabilityObserver.start()
+        physicalSelection = HostPhysicalSelectionController(this, capabilityObserver)
         setContent { TvDemoScreen(fixtureBitmap, testPlacement, testShowBackdrop, testForceOpaqueBackdrop, physicalSelection) }
         physicalSelection.showFirstRunIfNeeded()
     }
 
     override fun onDestroy() {
         if (::physicalSelection.isInitialized) physicalSelection.close()
+        if (::capabilityObserver.isInitialized) capabilityObserver.close()
         if (::imagePipeline.isInitialized) imagePipeline.close()
         super.onDestroy()
     }

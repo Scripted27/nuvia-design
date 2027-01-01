@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.nuvia.design.core.DeviceCapabilityProfile
+import io.nuvia.design.core.PlatformAssessment
 import io.nuvia.design.core.PhysicalDeviceSelection
 import io.nuvia.design.core.PhysicalSelectionRecord
 
@@ -58,14 +59,24 @@ internal class HostPhysicalSelectionStore(context: Context) {
 
 
 /** Owns the host selection UI; observation of actual platform capabilities is separate. */
-internal class HostPhysicalSelectionController(private val activity: Activity) {
+internal class HostPhysicalSelectionController(
+    private val activity: Activity,
+    private val capabilityObserver: HostCapabilityObserver,
+) {
     private val store = HostPhysicalSelectionStore(activity)
-    private val detected = DeviceCapabilityProfile.unknown()
     private var current by mutableStateOf(store.read())
     private var dialog: AlertDialog? = null
 
     val profile: DeviceCapabilityProfile
-        get() = (current as? HostPhysicalSelectionStore.ReadResult.Saved)?.record?.applyTo(detected) ?: detected
+        get() {
+            val now = System.currentTimeMillis()
+            val detected = DeviceCapabilityProfile.detected(
+                platform = PlatformAssessment.unknown("No independent certification proof."),
+                capabilities = capabilityObserver.cache.snapshotAt(now),
+                version = capabilityObserver.cache.generation(),
+            )
+            return (current as? HostPhysicalSelectionStore.ReadResult.Saved)?.record?.applyTo(detected) ?: detected
+        }
 
     val summary: String
         get() = when (val value = current) {

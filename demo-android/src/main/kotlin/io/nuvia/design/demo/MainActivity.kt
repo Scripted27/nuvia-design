@@ -69,15 +69,19 @@ import io.nuvia.design.ui.EngineTheme
 
 class MainActivity : ComponentActivity() {
     private lateinit var physicalSelection: HostPhysicalSelectionController
+    private lateinit var capabilityObserver: HostCapabilityObserver
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        physicalSelection = HostPhysicalSelectionController(this)
+        capabilityObserver = HostCapabilityObserver(this)
+        capabilityObserver.start()
+        physicalSelection = HostPhysicalSelectionController(this, capabilityObserver)
         setContent { EngineDemoApp(physicalSelection) }
         physicalSelection.showFirstRunIfNeeded()
     }
 
     override fun onDestroy() {
         if (::physicalSelection.isInitialized) physicalSelection.close()
+        if (::capabilityObserver.isInitialized) capabilityObserver.close()
         super.onDestroy()
     }
 }

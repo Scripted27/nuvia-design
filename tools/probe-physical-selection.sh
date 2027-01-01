@@ -80,6 +80,8 @@ adb("logcat", "-c")
 start()
 find_text("Type d’appareil")
 log_proof("loaded selection=NONE;revision=0;effective=UNKNOWN")
+log_proof("capability_observer_started display=true;audio=true;tv_input=")
+log_proof("display_hints count=")
 tap("Box ou clé HDMI")
 tap("Confirmer")
 log_proof("saved selection=BOX_OR_HDMI_STICK;revision=1;effective=BOX_OR_HDMI_STICK")
@@ -109,6 +111,7 @@ Path(artifact).write_text(
     "first_run=confirmed_box\nrestart=box_restored\nsettings_change=projector\n"
     "restart=projector_restored\nsettings_change=automatic\nrestart=automatic_restored\n"
     "persisted_revisions=1,2,3\nautomatic_effective=UNKNOWN\n"
+    "display_audio_callbacks_registered=true\ntv_input_registration_logged=true\n"
     "unrelated_library_fixture=preserved\nunrelated_history_fixture=preserved\n",
     encoding="utf-8",
 )
