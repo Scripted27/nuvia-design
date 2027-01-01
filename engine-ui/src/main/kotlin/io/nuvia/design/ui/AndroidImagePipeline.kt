@@ -13,7 +13,9 @@ import io.nuvia.design.core.PrefetchCancellation
 import io.nuvia.design.core.PrefetchCoordinator
 import io.nuvia.design.core.PrefetchHandle
 import io.nuvia.design.core.PrefetchLoadResult
+import io.nuvia.design.core.PrefetchCounters
 import io.nuvia.design.core.PrefetchLoader
+import io.nuvia.design.core.PrefetchScope
 import io.nuvia.design.core.PrefetchState
 import java.io.Closeable
 import java.util.concurrent.ConcurrentHashMap
@@ -71,9 +73,21 @@ class AndroidImagePipeline(
         )
         optionsByKey.putIfAbsent(key, request)
         val handle = coordinator.request(key)
-        handle.completion.whenComplete { _, _ -> optionsByKey.remove(key) }
+        // Remove only our own options: a fresh request for the same key after
+        // cancellation must not lose its network policy to this completion.
+        handle.completion.whenComplete { _, _ -> optionsByKey.remove(key, request) }
         return handle
     }
+
+    /** Screen-scoped request: [scope] cancellation cancels this load. */
+    fun request(
+        key: ImageCacheKey,
+        scope: PrefetchScope,
+        networkPolicy: ImageNetworkPolicy = ImageNetworkPolicy.ALLOW,
+    ): PrefetchHandle<Bitmap> = scope.track(request(key, networkPolicy))
+
+    /** New cancellation scope for one screen/grid/row. Close it on exit. */
+    fun newScope(): PrefetchScope = PrefetchScope()
 
     /** Direct uncached load for explicit BYPASS use; call from a worker, never the main thread. */
     fun loadUncached(
@@ -89,6 +103,13 @@ class AndroidImagePipeline(
     fun cancel(key: ImageCacheKey): Boolean = coordinator.cancel(key)
 
     fun cancelAll() = coordinator.cancelAll()
+
+    /** Cancels in-flight loads whose key matches (for example one screen's URI prefix). */
+    fun cancelMatching(predicate: (ImageCacheKey) -> Boolean): Int =
+        coordinator.cancelMatching(predicate)
+
+    /** Started/cache-hit/ready/empty/offline/failed/cancelled counters. */
+    fun counters(): PrefetchCounters = coordinator.counters()
 
     fun cachedEntryCount(): Int = coordinator.cachedEntryCount()
 

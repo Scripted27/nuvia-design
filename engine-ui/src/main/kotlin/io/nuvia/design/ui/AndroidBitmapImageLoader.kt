@@ -108,13 +108,14 @@ class AndroidBitmapImageLoader(
                 request.key.scaleMode,
             )
             if (output !== decoded && !decoded.isRecycled) decoded.recycle()
-            cancellation.throwIfCancelled()
-
             if (
                 request.cachePolicy != ImageCachePolicy.BYPASS &&
                 budget.canCache(output.allocationByteCount.toLong())
             ) {
                 synchronized(memoryCache) {
+                    // Never cache (or deliver) a variant cancelled mid-decode:
+                    // a partial/stale entry must not survive cancellation.
+                    cancellation.throwIfCancelled()
                     memoryCache.put(request.key, output)
                     while (memoryCache.snapshot().size > budget.maxEntries) {
                         val eldestKey = memoryCache.snapshot().keys.firstOrNull() ?: break
@@ -122,13 +123,21 @@ class AndroidBitmapImageLoader(
                     }
                 }
             }
+            if (cancellation.isCancelled) {
+                if (!output.isRecycled) output.recycle()
+                return ImageLoadResult.Cancelled
+            }
             return ready(output)
         } catch (_: PrefetchCancelledException) {
             return ImageLoadResult.Cancelled
         } catch (_: UnknownHostException) {
-            return ImageLoadResult.Offline
+            return if (cancellation.isCancelled) ImageLoadResult.Cancelled
+            else ImageLoadResult.Offline
         } catch (failure: Exception) {
-            return ImageLoadResult.Failed(failure.javaClass.simpleName.ifBlank { "image_load_failed" })
+            // Cancellation interrupts blocking IO by disconnecting/closing;
+            // the resulting IOException is a cancellation, not a failure.
+            return if (cancellation.isCancelled) ImageLoadResult.Cancelled
+            else ImageLoadResult.Failed(failure.javaClass.simpleName.ifBlank { "image_load_failed" })
         } finally {
             decodePermits.release()
         }
@@ -148,7 +157,11 @@ class AndroidBitmapImageLoader(
             connection.connectTimeout = connectTimeoutMs
             connection.readTimeout = readTimeoutMs
             connection.instanceFollowRedirects = true
+            // Interrupt a blocked connect/read on cancellation instead of
+            // waiting for the socket timeout.
+            cancellation.onCancel { connection.disconnect() }
             try {
+                cancellation.throwIfCancelled()
                 connection.connect()
                 val status = connection.responseCode
                 if (status !in 200..299) throw IOException("http_$status")
@@ -164,6 +177,7 @@ class AndroidBitmapImageLoader(
             null -> FileInputStream(File(uri.toString()))
             else -> throw IOException("unsupported_uri_scheme")
         }
+        cancellation.onCancel { runCatching { stream.close() } }
         return stream.use { readBounded(it, cancellation) }
     }
 

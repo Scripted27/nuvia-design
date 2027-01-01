@@ -8,6 +8,7 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /** Observable lifecycle of one prefetch request. */
 sealed interface PrefetchState<out V> {
@@ -78,6 +79,13 @@ class PrefetchCoordinator<K : Any, V : Any>(
     private val cache = LinkedHashMap<K, CacheEntry<V>>(16, 0.75f, true)
     private var cachedBytes = 0L
     private var closed = false
+    private val startedCount = AtomicLong()
+    private val cacheHitCount = AtomicLong()
+    private val readyCount = AtomicLong()
+    private val emptyCount = AtomicLong()
+    private val offlineCount = AtomicLong()
+    private val failedCount = AtomicLong()
+    private val cancelledCount = AtomicLong()
     private val executor = ThreadPoolExecutor(
         budget.maxConcurrentRequests,
         budget.maxConcurrentRequests,
@@ -91,6 +99,7 @@ class PrefetchCoordinator<K : Any, V : Any>(
     fun request(key: K): PrefetchHandle<V> = synchronized(lock) {
         check(!closed) { "PrefetchCoordinator is closed" }
         cache[key]?.let { entry ->
+            cacheHitCount.incrementAndGet()
             return@synchronized completed(PrefetchState.Ready(entry.value, entry.sizeBytes))
         }
         inFlight[key]?.let { return@synchronized it.handle }
@@ -99,10 +108,12 @@ class PrefetchCoordinator<K : Any, V : Any>(
         lateinit var handle: PrefetchHandle<V>
         handle = PrefetchHandle(PrefetchState.Loading) { cancelRequest(key, handle) }
         inFlight[key] = Request(cancellation, handle)
+        startedCount.incrementAndGet()
         try {
             executor.execute { performLoad(key, cancellation, handle) }
         } catch (rejected: RejectedExecutionException) {
             inFlight.remove(key)
+            failedCount.incrementAndGet()
             handle.finish(PrefetchState.Error(rejected))
         }
         handle
@@ -117,6 +128,21 @@ class PrefetchCoordinator<K : Any, V : Any>(
         inFlight.toList().forEach { (key, request) -> cancelLocked(key, request) }
     }
 
+    /** Cancels every in-flight request whose key matches; returns how many were cancelled. */
+    fun cancelMatching(predicate: (K) -> Boolean): Int = synchronized(lock) {
+        inFlight.toList().count { (key, request) -> predicate(key) && cancelLocked(key, request) }
+    }
+
+    fun counters(): PrefetchCounters = PrefetchCounters(
+        started = startedCount.get(),
+        cacheHits = cacheHitCount.get(),
+        completedReady = readyCount.get(),
+        completedEmpty = emptyCount.get(),
+        completedOffline = offlineCount.get(),
+        failed = failedCount.get(),
+        cancelled = cancelledCount.get(),
+    )
+
     fun cachedEntryCount(): Int = synchronized(lock) { cache.size }
     fun cachedBytes(): Long = synchronized(lock) { cachedBytes }
     fun inFlightCount(): Int = synchronized(lock) { inFlight.size }
@@ -125,8 +151,11 @@ class PrefetchCoordinator<K : Any, V : Any>(
         val result: PrefetchLoadResult<V> = try {
             cancellation.throwIfCancelled()
             loader.load(key, cancellation)
-        } catch (_: PrefetchCancelledException) {
-            return
+        } catch (cancelled: PrefetchCancelledException) {
+            // Cancellation already published/counted by cancelLocked; a loader
+            // throwing this without a cancellation is a plain failure.
+            if (cancellation.isCancelled) return
+            PrefetchLoadResult.Failure(cancelled)
         } catch (failure: Throwable) {
             PrefetchLoadResult.Failure(failure)
         }
@@ -146,6 +175,13 @@ class PrefetchCoordinator<K : Any, V : Any>(
             val current = inFlight[key]
             if (current?.handle !== handle || cancellation.isCancelled || closed) return
             inFlight.remove(key)
+            when (state) {
+                is PrefetchState.Ready -> readyCount.incrementAndGet()
+                PrefetchState.Empty -> emptyCount.incrementAndGet()
+                PrefetchState.Offline -> offlineCount.incrementAndGet()
+                is PrefetchState.Error -> failedCount.incrementAndGet()
+                else -> Unit
+            }
             if (state is PrefetchState.Ready) cacheValue(key, state.value, state.sizeBytes)
             handle.finish(state)
         }
@@ -173,6 +209,7 @@ class PrefetchCoordinator<K : Any, V : Any>(
     private fun cancelLocked(key: K, request: Request<V>): Boolean {
         if (inFlight[key]?.handle !== request.handle) return false
         inFlight.remove(key)
+        cancelledCount.incrementAndGet()
         request.cancellation.cancel()
         request.handle.finish(PrefetchState.Cancelled)
         return true

@@ -207,6 +207,19 @@ jobs:
           TEST_RC=0
           gradle --no-daemon --console=plain :engine-ui:connectedDebugAndroidTest || TEST_RC=$?
           find engine-ui/build/outputs/androidTest-results -name '*.xml' -exec cat {} + 2>/dev/null || true
+          # NUV-PIS-006: premium render metrics must reach CI logs + artefact,
+          # not stay buried in device logcat (PIS-005 defect). Emulator only.
+          mkdir -p artifacts
+          adb -s "$ANDROID_SERIAL" logcat -d -t 20000 > artifacts/tv-test-logcat.txt 2>/dev/null || true
+          grep -h "ENGINE_RENDER_METRIC" artifacts/tv-test-logcat.txt > artifacts/render-metrics.txt || true
+          find engine-ui/build/outputs/androidTest-results -name '*.xml' -exec grep -h "ENGINE_RENDER_METRIC" {} + >> artifacts/render-metrics.txt 2>/dev/null || true
+          sort -u artifacts/render-metrics.txt -o artifacts/render-metrics.txt
+          echo "=== ENGINE_RENDER_METRIC (emulator SwiftShader, not MiBox) ==="
+          cat artifacts/render-metrics.txt
+          if [ "$TEST_RC" -eq 0 ] && [ ! -s artifacts/render-metrics.txt ]; then
+            echo "Render metrics missing from CI logs/artefact" >&2
+            exit 1
+          fi
           if [ "$TEST_RC" -ne 0 ]; then exit "$TEST_RC"; fi
           bash tools/run-tv-demo-smoke.sh
           bash tools/run-render-benchmark.sh

@@ -193,9 +193,12 @@ fun EngineFocusFrame(
     shape: Shape = RoundedCornerShape(18.dp),
     content: @Composable BoxScope.() -> Unit,
 ) {
+    // Disabled focus animation / reduced motion always wins, even when the
+    // caller passes explicit tokens: duration resolves to 0, halo stays visible.
+    val effectiveTokens = tokens.resolve(EnginePremium.renderProfile().reduceMotion)
     val scale by animateFloatAsState(
-        targetValue = if (focused) tokens.focusedScale else 1f,
-        animationSpec = tween(durationMillis = tokens.animationDurationMs),
+        targetValue = if (focused) effectiveTokens.focusedScale else 1f,
+        animationSpec = tween(durationMillis = effectiveTokens.animationDurationMs),
         label = "engineAdvancedFocusScale",
     )
     val focusColor = tokens.focusedColorArgb?.let { Color(it.toInt()) }
@@ -205,30 +208,30 @@ fun EngineFocusFrame(
     Box(
         modifier = modifier
             .graphicsLayer(scaleX = scale, scaleY = scale)
-            .shadow(if (focused) tokens.elevationDp.dp else 0.dp, shape)
+            .shadow(if (focused) effectiveTokens.elevationDp.dp else 0.dp, shape)
             .border(
-                width = if (focused) tokens.haloWidthDp.dp else 0.dp,
+                width = if (focused) effectiveTokens.haloWidthDp.dp else 0.dp,
                 color = if (focused) {
-                    focusColor.copy(alpha = tokens.haloAlpha * tokens.intensity)
+                    focusColor.copy(alpha = effectiveTokens.haloAlpha * effectiveTokens.intensity)
                 } else {
                     Color.Transparent
                 },
                 shape = shape,
             )
-            .padding(tokens.haloWidthDp.dp)
+            .padding(effectiveTokens.haloWidthDp.dp)
             .clip(shape)
             .border(
-                width = tokens.outlineWidthDp.dp,
+                width = effectiveTokens.outlineWidthDp.dp,
                 color = if (focused) focusColor else unfocusedColor.copy(alpha = 0.4f),
                 shape = shape,
             ),
     ) {
         content()
-        if (focused && tokens.brightnessBoost > 0f) {
+        if (focused && effectiveTokens.brightnessBoost > 0f) {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Color.White.copy(alpha = tokens.brightnessBoost * tokens.intensity)),
+                    .background(Color.White.copy(alpha = effectiveTokens.brightnessBoost * effectiveTokens.intensity)),
             )
         }
     }
