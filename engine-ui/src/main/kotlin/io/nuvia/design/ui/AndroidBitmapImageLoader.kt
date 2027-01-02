@@ -59,7 +59,7 @@ class AndroidBitmapImageLoader(
         request: ImageLoadRequest,
         cancellation: PrefetchCancellation,
     ): ImageLoadResult<Bitmap> {
-        cancellation.throwIfCancelled()
+        if (cancellation.isCancelled) return ImageLoadResult.Cancelled
         if (request.cachePolicy != ImageCachePolicy.BYPASS) {
             memoryCache.get(request.key)?.let { cached ->
                 if (!cached.isRecycled) return ready(cached)
@@ -77,7 +77,7 @@ class AndroidBitmapImageLoader(
 
         try {
             while (!decodePermits.tryAcquire(100, TimeUnit.MILLISECONDS)) {
-                cancellation.throwIfCancelled()
+                if (cancellation.isCancelled) return ImageLoadResult.Cancelled
             }
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
@@ -115,37 +115,46 @@ class AndroidBitmapImageLoader(
                 encoded.size,
                 BitmapFactory.Options().apply { inSampleSize = sampleSize; inPreferredConfig = Bitmap.Config.ARGB_8888 },
             ) ?: return ImageLoadResult.Empty
-            cancellation.throwIfCancelled()
-            val output = scaleImageVariant(
-                decoded,
-                request.key.targetWidthPx,
-                request.key.targetHeightPx,
-                request.key.scaleMode,
-            )
+            if (cancellation.isCancelled) {
+                decoded.recycle()
+                return ImageLoadResult.Cancelled
+            }
+            val output = try {
+                scaleImageVariant(
+                    decoded,
+                    request.key.targetWidthPx,
+                    request.key.targetHeightPx,
+                    request.key.scaleMode,
+                )
+            } catch (failure: Exception) {
+                if (!decoded.isRecycled) decoded.recycle()
+                throw failure
+            }
             if (output !== decoded && !decoded.isRecycled) decoded.recycle()
-            if (
-                request.cachePolicy != ImageCachePolicy.BYPASS &&
+            // Publication transfers ownership. Another load may obtain the bitmap
+            // immediately, even if this request is cancelled before returning.
+            var published = false
+            if (request.cachePolicy != ImageCachePolicy.BYPASS &&
                 budget.canCache(output.allocationByteCount.toLong())
             ) {
                 synchronized(memoryCache) {
-                    // Never cache (or deliver) a variant cancelled mid-decode:
-                    // a partial/stale entry must not survive cancellation.
-                    // (No throw here: the caller recycles the output below.)
-                    if (!cancellation.isCancelled) memoryCache.put(request.key, output)
-                    while (memoryCache.snapshot().size > budget.maxEntries) {
-                        val eldestKey = memoryCache.snapshot().keys.firstOrNull() ?: break
-                        memoryCache.remove(eldestKey)
+                    if (!cancellation.isCancelled) {
+                        memoryCache.put(request.key, output)
+                        published = true
+                        val snapshot = memoryCache.snapshot()
+                        val extra = snapshot.size - budget.maxEntries
+                        if (extra > 0) snapshot.keys.take(extra).forEach { memoryCache.remove(it) }
                     }
                 }
             }
             if (cancellation.isCancelled) {
-                // Remove from the cache before recycling, atomically with
-                // respect to cache readers: a cancelled bitmap must not
-                // remain cached in recycled state and be served later.
-                synchronized(memoryCache) {
-                    if (memoryCache.get(request.key) === output) memoryCache.remove(request.key)
+                if (published) {
+                    synchronized(memoryCache) {
+                        if (memoryCache.get(request.key) === output) memoryCache.remove(request.key)
+                    }
+                } else if (!output.isRecycled) {
+                    output.recycle()
                 }
-                if (!output.isRecycled) output.recycle()
                 return ImageLoadResult.Cancelled
             }
             return ready(output)
