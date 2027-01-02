@@ -1,13 +1,8 @@
 name: Dependency verification
 on:
+  workflow_call:
   pull_request:
-    branches: [main, security/gradle-trust-v34]
-    paths:
-      - '.github/workflows/dependency-verification.yml'
-      - '**/*.gradle.kts'
-      - 'gradle/**'
-      - 'tools/verify-dependency-fingerprints.py'
-      - 'tools/test-fingerprints.py'
+    branches: [security/gradle-trust-v34]
   workflow_dispatch:
 permissions:
   contents: read
