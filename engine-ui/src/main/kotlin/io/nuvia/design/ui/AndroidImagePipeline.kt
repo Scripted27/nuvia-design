@@ -41,7 +41,9 @@ class AndroidImagePipeline(
     private val bitmapLoader = AndroidBitmapImageLoader(
         context = context,
         budget = ImageMemoryBudget(
-            maxDecodedBytes = 0L,
+            // Real byte budget: it bounds the decoded allocation even though
+            // the adapter cache itself stays disabled (maxEntries = 0).
+            maxDecodedBytes = imageBudget.maxDecodedBytes,
             maxEntries = 0,
             maxConcurrentDecodes = imageBudget.maxConcurrentDecodes,
         ),
@@ -54,6 +56,9 @@ class AndroidImagePipeline(
             maxEntries = imageBudget.maxEntries,
             maxBytes = imageBudget.maxDecodedBytes,
         ),
+        // A bitmap produced for a request cancelled before delivery was
+        // never handed out: recycle it instead of leaking the allocation.
+        onDiscardedValue = { bitmap -> if (!bitmap.isRecycled) bitmap.recycle() },
         loader = PrefetchLoader<ImageCacheKey, Bitmap> { key, cancellation ->
             val request = optionsByKey[key] ?: ImageLoadRequest(key)
             bitmapLoader.load(request.copy(cachePolicy = ImageCachePolicy.BYPASS), cancellation)
@@ -66,6 +71,7 @@ class AndroidImagePipeline(
         key: ImageCacheKey,
         networkPolicy: ImageNetworkPolicy = ImageNetworkPolicy.ALLOW,
     ): PrefetchHandle<Bitmap> {
+        check(!closed) { "AndroidImagePipeline is closed" }
         val request = ImageLoadRequest(
             key = key,
             networkPolicy = networkPolicy,
@@ -97,6 +103,7 @@ class AndroidImagePipeline(
         require(request.cachePolicy == ImageCachePolicy.BYPASS) {
             "loadUncached requires ImageCachePolicy.BYPASS."
         }
+        check(!closed) { "AndroidImagePipeline is closed" }
         return bitmapLoader.load(request, cancellation)
     }
 
@@ -120,8 +127,12 @@ class AndroidImagePipeline(
     /** A lightweight state snapshot for diagnostics without exposing cache internals. */
     fun stateOf(handle: PrefetchHandle<Bitmap>): PrefetchState<Bitmap> = handle.state
 
+    @Volatile private var closed = false
+
     override fun close() {
+        closed = true
         coordinator.close()
+        bitmapLoader.close()
         optionsByKey.clear()
     }
 }

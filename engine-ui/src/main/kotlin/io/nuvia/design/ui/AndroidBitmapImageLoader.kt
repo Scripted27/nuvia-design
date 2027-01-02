@@ -16,6 +16,7 @@ import io.nuvia.design.core.ImageScaleMode
 import io.nuvia.design.core.PrefetchCancellation
 import io.nuvia.design.core.PrefetchCancelledException
 import java.io.ByteArrayOutputStream
+import java.io.Closeable
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
@@ -40,7 +41,7 @@ class AndroidBitmapImageLoader(
     private val budget: ImageMemoryBudget = ImageMemoryBudget(),
     private val connectTimeoutMs: Int = 5_000,
     private val readTimeoutMs: Int = 10_000,
-) : ImageLoader<Bitmap> {
+) : ImageLoader<Bitmap>, Closeable {
     private val appContext = context.applicationContext
     private val decodePermits = Semaphore(budget.maxConcurrentDecodes)
     private val memoryCache = object : LruCache<ImageCacheKey, Bitmap>(
@@ -61,7 +62,11 @@ class AndroidBitmapImageLoader(
         cancellation.throwIfCancelled()
         if (request.cachePolicy != ImageCachePolicy.BYPASS) {
             memoryCache.get(request.key)?.let { cached ->
-                return ready(cached)
+                if (!cached.isRecycled) return ready(cached)
+                // A recycled entry must never be served again.
+                synchronized(memoryCache) {
+                    if (memoryCache.get(request.key) === cached) memoryCache.remove(request.key)
+                }
             }
         }
         val uri = Uri.parse(request.key.uri)
@@ -88,11 +93,21 @@ class AndroidBitmapImageLoader(
             BitmapFactory.decodeByteArray(encoded, 0, encoded.size, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return ImageLoadResult.Empty
 
+            // Bound the decoded allocation before allocating it: the byte
+            // budget when one is declared, otherwise 4x the target pixels.
+            // Encoded size alone does not bound decoded size (a compressible
+            // panoramic image can expand arbitrarily).
+            val maxDecodedPixels = if (budget.maxDecodedBytes > 0L) {
+                maxOf(1L, budget.maxDecodedBytes / 4L)
+            } else {
+                request.key.targetWidthPx.toLong() * request.key.targetHeightPx.toLong() * 4L
+            }
             val sampleSize = calculateImageSampleSize(
                 bounds.outWidth,
                 bounds.outHeight,
                 request.key.targetWidthPx,
                 request.key.targetHeightPx,
+                maxDecodedPixels,
             )
             val decoded = BitmapFactory.decodeByteArray(
                 encoded,
@@ -115,8 +130,8 @@ class AndroidBitmapImageLoader(
                 synchronized(memoryCache) {
                     // Never cache (or deliver) a variant cancelled mid-decode:
                     // a partial/stale entry must not survive cancellation.
-                    cancellation.throwIfCancelled()
-                    memoryCache.put(request.key, output)
+                    // (No throw here: the caller recycles the output below.)
+                    if (!cancellation.isCancelled) memoryCache.put(request.key, output)
                     while (memoryCache.snapshot().size > budget.maxEntries) {
                         val eldestKey = memoryCache.snapshot().keys.firstOrNull() ?: break
                         memoryCache.remove(eldestKey)
@@ -124,6 +139,12 @@ class AndroidBitmapImageLoader(
                 }
             }
             if (cancellation.isCancelled) {
+                // Remove from the cache before recycling, atomically with
+                // respect to cache readers: a cancelled bitmap must not
+                // remain cached in recycled state and be served later.
+                synchronized(memoryCache) {
+                    if (memoryCache.get(request.key) === output) memoryCache.remove(request.key)
+                }
                 if (!output.isRecycled) output.recycle()
                 return ImageLoadResult.Cancelled
             }
@@ -141,6 +162,11 @@ class AndroidBitmapImageLoader(
         } finally {
             decodePermits.release()
         }
+    }
+
+    /** Drops every cached bitmap reference. In-use bitmaps are not recycled. */
+    override fun close() {
+        synchronized(memoryCache) { memoryCache.evictAll() }
     }
 
     private fun ready(bitmap: Bitmap) = ImageLoadResult.Ready(

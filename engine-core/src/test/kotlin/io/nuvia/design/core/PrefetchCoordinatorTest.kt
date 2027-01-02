@@ -91,6 +91,42 @@ class PrefetchCoordinatorTest {
         } finally { coordinator.close() }
     }
 
+    @Test fun discardedValueAfterCancellationIsReleasedExactlyOnce() {
+        // Regression D18: a value produced after cancellation was dropped
+        // without any release hook (bitmap allocation leaked until GC).
+        val discarded = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val started = CountDownLatch(1)
+        val coordinator = PrefetchCoordinator<String, String>(
+            loader = PrefetchLoader { key, token ->
+                started.countDown()
+                while (!token.isCancelled) Thread.sleep(2)
+                PrefetchLoadResult.Ready(key, 1)
+            },
+            onDiscardedValue = { discarded += it },
+        )
+        try {
+            val handle = coordinator.request("x")
+            assertTrue(started.await(2, TimeUnit.SECONDS))
+            handle.cancel()
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+            while (discarded.isEmpty() && System.nanoTime() < deadline) Thread.sleep(2)
+            assertEquals(listOf("x"), discarded.toList())
+            assertEquals(0, coordinator.cachedEntryCount())
+        } finally { coordinator.close() }
+    }
+
+    @Test fun closeClearsCacheReferences() {
+        val coordinator = PrefetchCoordinator<String, String>(
+            loader = PrefetchLoader { key, _ -> PrefetchLoadResult.Ready(key, 3) },
+        )
+        coordinator.request("a").completion.get(2, TimeUnit.SECONDS)
+        assertEquals(1, coordinator.cachedEntryCount())
+        assertEquals(3L, coordinator.cachedBytes())
+        coordinator.close()
+        assertEquals(0, coordinator.cachedEntryCount())
+        assertEquals(0L, coordinator.cachedBytes())
+    }
+
     @Test fun emptyOfflineFailureAndInvalidByteSizesAreObservable() {
         val coordinator = PrefetchCoordinator<String, String>(loader = PrefetchLoader { key, _ ->
             when (key) {

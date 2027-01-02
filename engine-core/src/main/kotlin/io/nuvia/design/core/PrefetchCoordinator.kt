@@ -164,6 +164,15 @@ class PrefetchHandle<V : Any> internal constructor(
 class PrefetchCoordinator<K : Any, V : Any>(
     private val budget: PrefetchBudget = PrefetchBudget(),
     private val loader: PrefetchLoader<K, V>,
+    /**
+     * Called for a produced value that will never be delivered nor cached
+     * (request cancelled or coordinator closed before publication, or an
+     * invalid declared size). The value was never handed out, so the host
+     * may release it here (for example recycle a bitmap). Evicted or
+     * close-cleared cached values are *not* reported: they may still be in
+     * use by a consumer, so only their cache reference is dropped.
+     */
+    private val onDiscardedValue: (V) -> Unit = {},
 ) : Closeable {
     private data class CacheEntry<V>(val value: V, val sizeBytes: Long)
     private data class Request<V : Any>(
@@ -259,18 +268,25 @@ class PrefetchCoordinator<K : Any, V : Any>(
 
         val state: PrefetchState<V> = when (result) {
             is PrefetchLoadResult.Ready -> {
-                if (result.sizeBytes < 0L) PrefetchState.Error(
-                    IllegalArgumentException("sizeBytes must be non-negative"),
-                ) else PrefetchState.Ready(result.value, result.sizeBytes)
+                if (result.sizeBytes < 0L) {
+                    runCatching { onDiscardedValue(result.value) }
+                    PrefetchState.Error(
+                        IllegalArgumentException("sizeBytes must be non-negative"),
+                    )
+                } else PrefetchState.Ready(result.value, result.sizeBytes)
             }
             PrefetchLoadResult.Empty -> PrefetchState.Empty
             is PrefetchLoadResult.Failure -> PrefetchState.Error(result.cause)
             PrefetchLoadResult.Offline -> PrefetchState.Offline
         }
 
+        var discarded: V? = null
         synchronized(lock) {
             val current = inFlight[key]
-            if (current?.handle !== handle || cancellation.isCancelled || closed) return
+            if (current?.handle !== handle || cancellation.isCancelled || closed) {
+                if (state is PrefetchState.Ready) discarded = state.value
+                return@synchronized
+            }
             inFlight.remove(key)
             when (state) {
                 is PrefetchState.Ready -> readyCount.incrementAndGet()
@@ -282,6 +298,8 @@ class PrefetchCoordinator<K : Any, V : Any>(
             if (state is PrefetchState.Ready) cacheValue(key, state.value, state.sizeBytes)
             handle.finish(state)
         }
+        // Outside the lock: the host release hook may call back in.
+        discarded?.let { runCatching { onDiscardedValue(it) } }
     }
 
     private fun cacheValue(key: K, value: V, sizeBytes: Long) {
@@ -320,6 +338,10 @@ class PrefetchCoordinator<K : Any, V : Any>(
             if (closed) return
             closed = true
             inFlight.toList().forEach { (key, request) -> cancelLocked(key, request) }
+            // Release cache references; values may still be in use, so they
+            // are dropped, not destroyed.
+            cache.clear()
+            cachedBytes = 0L
         }
         executor.shutdownNow()
     }
