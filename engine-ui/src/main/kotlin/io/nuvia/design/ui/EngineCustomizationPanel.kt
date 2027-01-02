@@ -1,6 +1,7 @@
 package io.nuvia.design.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,10 +54,17 @@ fun EngineCustomizationPanel(
     val fontOptions = FontFamilyCatalog.options
     val selectedFontIndex = fontOptions.indexOfFirst { it.id == typography.fontFamilyId }.coerceAtLeast(0)
 
-    // The panel is taller than a TV viewport: it scrolls, and D-pad focus
-    // brings each control into view instead of leaving actions off-screen.
+    // The panel is taller than a TV viewport: it scrolls when its height is
+    // bounded, and D-pad focus brings each control into view. Inside a host
+    // that already scrolls (unbounded height), it must not scroll itself:
+    // a nested verticalScroll receives infinite constraints and crashes.
+    BoxWithConstraints(modifier) {
     Column(
-        modifier.verticalScroll(rememberScrollState()),
+        if (maxHeight.value.isFinite()) {
+            Modifier.verticalScroll(rememberScrollState())
+        } else {
+            Modifier
+        },
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text("APPARENCE — curseurs continus")
@@ -170,6 +178,7 @@ fun EngineCustomizationPanel(
             singleLine = true,
             label = { Text("Surface menu #AARRGGBB") },
         )
+    }
     }
 }
 
