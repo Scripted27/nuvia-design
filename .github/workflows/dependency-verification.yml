@@ -17,12 +17,14 @@ jobs:
           persist-credentials: false
       - name: Fingerprint regression tests
         run: python3 tools/test-fingerprints.py
-      - name: Verify 720 pinned SHA-256 fingerprints against official repositories
+      - name: Verify 724 pinned SHA-256 fingerprints against official repositories
         run: >-
           python3 tools/verify-dependency-fingerprints.py
           --metadata gradle/verification-metadata.xml
           --report dependency-qualification-report.json
-          --expected-count 720
+          --expected-count 724
+      - name: NUV-SEC-001 protected-coordinate security gate
+        run: python3 tools/security_gate.py --metadata gradle/verification-metadata.xml
       - name: Upload dependency qualification report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
