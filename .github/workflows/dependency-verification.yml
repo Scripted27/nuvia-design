@@ -74,18 +74,28 @@ jobs:
         run: |
           set -uo pipefail
           python3 - <<'PY'
+          # Tamper an artifact :engine-core:test actually resolves
+          # (kotlin-stdlib jar); flipping an unresolved artifact would
+          # prove nothing because Gradle never verifies it.
           import re
           from pathlib import Path
           path = Path("gradle/verification-metadata.xml")
           text = path.read_text()
-          match = re.search(r'<sha256 value="([0-9a-f])', text)
-          assert match, "no pinned sha256 found"
-          flipped = "0" if match.group(1) != "0" else "1"
-          path.write_text(text[:match.start(1)] + flipped + text[match.end(1):])
-          print("tampered one pinned fingerprint")
+          component = re.search(
+              r'<component group="org\.jetbrains\.kotlin" name="kotlin-stdlib"[^>]*>(.*?)</component>',
+              text, re.S)
+          assert component, "kotlin-stdlib component not found"
+          artifact = re.search(
+              r'<artifact name="kotlin-stdlib-[^"]*\.jar">\s*<sha256 value="([0-9a-f])',
+              component.group(1))
+          assert artifact, "kotlin-stdlib jar fingerprint not found"
+          start = component.start(1) + artifact.start(1)
+          flipped = "0" if artifact.group(1) != "0" else "1"
+          path.write_text(text[:start] + flipped + text[start + 1:])
+          print("tampered kotlin-stdlib jar fingerprint")
           PY
           export GRADLE_USER_HOME="$RUNNER_TEMP/tamper-gradle-home"
-          if ./gradlew --no-daemon --console=plain --dependency-verification strict :engine-core:test > tamper.log 2>&1; then
+          if ./gradlew --no-daemon --console=plain --dependency-verification strict --no-configuration-cache :engine-core:test > tamper.log 2>&1; then
             echo "Tampered metadata was accepted" >&2
             tail -n 100 tamper.log >&2
             exit 1
