@@ -76,6 +76,12 @@ fun HeroBannerState(
         mutableIntStateOf(initialIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0)))
     }
     val latestArtworkChanged by rememberUpdatedState(onArtworkChanged)
+    // Profile reduced motion wins over motion tokens; focus inside pauses
+    // rotation so a focused action is never removed (D5/D6).
+    val renderProfile = EnginePremium.renderProfile()
+    val reduceMotion = motionTokens.reduceMotion || renderProfile.reduceMotion ||
+        renderProfile.profile == io.nuvia.design.core.EngineRenderProfile.REDUCED
+    var hasFocus by remember(itemIdentity) { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
     var lifecycleStarted by remember(lifecycleOwner) {
         mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
@@ -91,8 +97,8 @@ fun HeroBannerState(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(itemIdentity, motionTokens, lifecycleStarted) {
-        if (lifecycleStarted && !motionTokens.reduceMotion && items.size > 1) {
+    LaunchedEffect(itemIdentity, motionTokens, lifecycleStarted, reduceMotion, hasFocus) {
+        if (lifecycleStarted && !reduceMotion && !hasFocus && items.size > 1) {
             while (true) {
                 delay(motionTokens.rotationIntervalMs)
                 val nextIndex = nextHeroArtworkIndex(displayedIndex, items.size)
@@ -104,6 +110,7 @@ fun HeroBannerState(
 
     Box(
         modifier = modifier.clip(RoundedCornerShape(22.dp))
+            .onFocusChanged { hasFocus = it.hasFocus }
             .graphicsLayer { alpha = heroBannerAlpha(scrollProgress, fadeDistancePx) }
             .background(Color(colors.containerArgb)),
     ) {
@@ -123,7 +130,7 @@ fun HeroBannerState(
             Crossfade(
                 targetState = item.artwork,
                 animationSpec = tween(
-                    durationMillis = if (motionTokens.reduceMotion) 1 else
+                    durationMillis = if (reduceMotion) 1 else
                         motionTokens.crossfadeDurationMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
                 ),
                 label = "hero-artwork-crossfade",

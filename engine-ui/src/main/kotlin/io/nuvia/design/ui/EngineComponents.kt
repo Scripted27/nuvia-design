@@ -46,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -70,7 +71,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalLayoutDirection
 import io.nuvia.design.core.ColorPaletteTokens
 import io.nuvia.design.core.FontFamilyCatalog
 import io.nuvia.design.core.TypographyCustomizationTokens
@@ -81,6 +84,7 @@ import io.nuvia.design.core.TabNavigationEntry
 import io.nuvia.design.core.TabNavigationEvent
 import io.nuvia.design.core.TabNavigationState
 import io.nuvia.design.core.ThemeMode
+import io.nuvia.design.core.EngineRenderProfile
 import io.nuvia.design.core.EngineRenderProfileTokens
 import io.nuvia.design.core.HeroColorTokens
 import io.nuvia.design.core.ThemeAppearanceTokens
@@ -114,13 +118,17 @@ fun EngineTheme(
     val fontFamily = remember(typographyCustomization.fontFamilyId) {
         FontFamily(Typeface.create(fontOption.platformFamilyName, Typeface.NORMAL))
     }
+    // Resolve the render tier here, once: a REDUCED profile must actually
+    // reach descendants as reduced motion / no blur, not as the raw caller
+    // tokens (D7). Capabilities come from this device.
+    val resolvedRenderProfile = renderProfile.resolve(rememberEngineRenderCapabilities())
     val resolvedScheme = colorScheme ?: palette.toComposeColorScheme(darkTheme)
     val finalSurface = resolvedScheme.surface.compositeOver(resolvedScheme.background).compositeOver(Color.Black)
     val finalSurfaceArgb = finalSurface.toArgb().toLong() and 0xFFFFFFFFL
     CompositionLocalProvider(
         LocalEngineTypographyCustomization provides typographyCustomization,
         LocalEngineAppearance provides appearance,
-        LocalEngineRenderProfile provides renderProfile,
+        LocalEngineRenderProfile provides resolvedRenderProfile,
     ) {
         MaterialTheme(
             colorScheme = resolvedScheme,
@@ -234,11 +242,27 @@ fun EngineTabBar(
     onTabFocus: (String) -> Unit = {},
 ) {
     val vertical = LocalEngineTabVertical.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val requesters = remember(tabs) { tabs.map { FocusRequester() } }
+    // Effective requester per tab: the selected tab may be attached to the
+    // host requester instead of its internal one. Navigation must target
+    // the attached requester or D-pad movement into the selected tab is
+    // consumed without moving (D1).
+    fun effectiveRequester(index: Int): FocusRequester =
+        if (navigation.selectedTabId == tabs[index].id && selectedTabFocusRequester != null) {
+            selectedTabFocusRequester
+        } else {
+            requesters[index]
+        }
     val navigationTabs = remember(tabs) { tabs.map { TabNavigationEntry(it.id, it.enabled) } }
-    LaunchedEffect(requestInitialFocus, requesters, selectedTabFocusRequester) {
+    val enterDownTabs = remember(tabs) { BooleanArray(tabs.size) }
+    LaunchedEffect(requestInitialFocus, requesters, selectedTabFocusRequester) { // initial focus only
         if (requestInitialFocus) {
-            val initialRequester = selectedTabFocusRequester ?: requesters.firstOrNull()
+            val selectedIndex = tabs.indexOfFirst { it.id == navigation.selectedTabId }
+            val initialRequester = when {
+                selectedIndex >= 0 -> effectiveRequester(selectedIndex)
+                else -> requesters.firstOrNull()
+            }
             // The focus target can be attached one or more frames after the
             // composable enters a newly resumed/recreated Activity window.
             // Retry briefly instead of making a one-shot request too early.
@@ -265,10 +289,7 @@ fun EngineTabBar(
                 }
                 Box(
                     Modifier
-                        .focusRequester(
-                            if (selected && selectedTabFocusRequester != null) selectedTabFocusRequester
-                            else requesters[index],
-                        )
+                        .focusRequester(effectiveRequester(index))
                         .onFocusChanged { state ->
                             if (state.isFocused && tab.enabled) {
                                 val next = reduceTabNavigation(
@@ -282,28 +303,51 @@ fun EngineTabBar(
                             }
                         }
                         .onKeyEvent { event ->
+                            // Horizontal order follows layout direction: in
+                            // RTL, Left moves to the next tab.
+                            val forwardKey = when {
+                                vertical -> Key.DirectionDown
+                                rtl -> Key.DirectionLeft
+                                else -> Key.DirectionRight
+                            }
+                            val backwardKey = when {
+                                vertical -> Key.DirectionUp
+                                rtl -> Key.DirectionRight
+                                else -> Key.DirectionLeft
+                            }
                             when {
-                                event.type == KeyEventType.KeyDown &&
-                                    event.key == (if (vertical) Key.DirectionDown else Key.DirectionRight) -> {
+                                event.type == KeyEventType.KeyDown && event.key == forwardKey -> {
                                     val nextIndex = (index + 1 until tabs.size).firstOrNull { tabs[it].enabled }
-                                    if (nextIndex != null) requesters[nextIndex].requestFocus()
+                                    if (nextIndex != null) effectiveRequester(nextIndex).requestFocus()
                                     nextIndex != null
                                 }
-                                event.type == KeyEventType.KeyDown &&
-                                    event.key == (if (vertical) Key.DirectionUp else Key.DirectionLeft) -> {
+                                event.type == KeyEventType.KeyDown && event.key == backwardKey -> {
                                     val previousIndex = (index - 1 downTo 0).firstOrNull { tabs[it].enabled }
-                                    if (previousIndex != null) requesters[previousIndex].requestFocus()
+                                    if (previousIndex != null) effectiveRequester(previousIndex).requestFocus()
                                     previousIndex != null
+                                }
+                                // Activation requires the matching KeyDown on
+                                // this tab: an orphan KeyUp (press started
+                                // elsewhere, focus moved meanwhile) must not
+                                // activate the newly focused tab.
+                                event.type == KeyEventType.KeyDown &&
+                                    (event.key == Key.Enter || event.key == Key.DirectionCenter) -> {
+                                    enterDownTabs[index] = true
+                                    true
                                 }
                                 event.type == KeyEventType.KeyUp &&
                                     (event.key == Key.Enter || event.key == Key.DirectionCenter) -> {
-                                    val next = reduceTabNavigation(
-                                        navigation,
-                                        TabNavigationEvent.Activate(tab.id),
-                                        policy,
-                                        navigationTabs,
-                                    )
-                                    if (next != navigation) onNavigationChange(next)
+                                    val wasDown = enterDownTabs[index]
+                                    enterDownTabs[index] = false
+                                    if (wasDown) {
+                                        val next = reduceTabNavigation(
+                                            navigation,
+                                            TabNavigationEvent.Activate(tab.id),
+                                            policy,
+                                            navigationTabs,
+                                        )
+                                        if (next != navigation) onNavigationChange(next)
+                                    }
                                     true
                                 }
                                 else -> false
@@ -547,9 +591,16 @@ fun HeroBannerGallery(
     var previousIndex by remember(items) { mutableIntStateOf(0) }
     var currentIndex by remember(items) { mutableIntStateOf(0) }
     val crossfade = remember(items) { Animatable(1f) }
+    // Reduced motion (profile-resolved by EngineTheme) stops auto-rotation
+    // and crossfade; focus inside the gallery pauses rotation so the
+    // focused action is never removed under the user (D5/D6).
+    val renderProfile = EnginePremium.renderProfile()
+    val reduceMotion = renderProfile.reduceMotion ||
+        renderProfile.profile == EngineRenderProfile.REDUCED
+    var hasFocus by remember(items) { mutableStateOf(false) }
 
-    LaunchedEffect(items, isActive, rotationIntervalMillis, crossfadeMillis) {
-        if (!isActive || items.size < 2) return@LaunchedEffect
+    LaunchedEffect(items, isActive, rotationIntervalMillis, crossfadeMillis, reduceMotion, hasFocus) {
+        if (!isActive || items.size < 2 || reduceMotion || hasFocus) return@LaunchedEffect
         while (true) {
             kotlinx.coroutines.delay(rotationIntervalMillis)
             previousIndex = currentIndex
@@ -565,7 +616,10 @@ fun HeroBannerGallery(
     val previousPainter = artwork[previousItem.artwork.id]
     val currentPainter = artwork[currentItem.artwork.id]
 
-    BoxWithConstraints(modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).alpha(alpha)) {
+    BoxWithConstraints(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).alpha(alpha)
+            .onFocusChanged { hasFocus = it.hasFocus },
+    ) {
         val heroHeight = height ?: if (maxHeight == Dp.Infinity) 520.dp else io.nuvia.design.core.adaptiveHeroHeightDp(maxHeight.value).dp
         Box(Modifier.fillMaxWidth().height(heroHeight)) {
         if (previousPainter != null && previousIndex != currentIndex) {

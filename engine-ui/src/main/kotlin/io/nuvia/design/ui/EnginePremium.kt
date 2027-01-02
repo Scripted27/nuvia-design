@@ -40,7 +40,9 @@ import androidx.compose.ui.unit.dp
 import io.nuvia.design.core.EngineAdvancedFocusTokens
 import io.nuvia.design.core.EngineBackdropKind
 import io.nuvia.design.core.EngineBackdropTokens
+import io.nuvia.design.core.EngineMaterialKind
 import io.nuvia.design.core.EngineMaterialTokens
+import io.nuvia.design.core.EngineRenderProfile
 import io.nuvia.design.core.EngineRenderProfileTokens
 import io.nuvia.design.core.EngineTransitionKind
 import io.nuvia.design.core.EngineTransitionTokens
@@ -94,7 +96,15 @@ fun EngineMaterialSurface(
     contentDescription: String? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val resolved = remember(material, capabilities) { material.resolve(capabilities) }
+    // A REDUCED profile caps even an explicit glass material: no blur,
+    // translucent tint only (D7).
+    val profile = EnginePremium.renderProfile()
+    val effectiveMaterial = if (profile.profile == EngineRenderProfile.REDUCED) {
+        material.copy(kind = EngineMaterialKind.TRANSLUCENT, blurRadiusDp = 0f, depthDp = 0f)
+    } else {
+        material
+    }
+    val resolved = remember(effectiveMaterial, capabilities) { effectiveMaterial.resolve(capabilities) }
     val base = containerColor.copy(alpha = resolved.opacity)
     val gradient = Brush.verticalGradient(
         colors = listOf(
