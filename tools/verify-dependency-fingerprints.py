@@ -13,6 +13,7 @@ import argparse
 import concurrent.futures
 import hashlib
 import json
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -80,6 +81,8 @@ def check(item):
         for attempt in range(2):
             try:
                 official = fetch(url + ".sha256").decode().strip().split()[0].lower()
+                if not re.fullmatch(r"[0-9a-f]{64}", official):
+                    raise ValueError("Malformed official SHA-256")
                 method = "official-sha256-file"
                 break
             except Exception:
@@ -99,6 +102,8 @@ def check(item):
         if official is None:
             continue
         if official == pinned:
+            if divergent:
+                break
             return {
                 "group": group, "name": name, "version": version,
                 "artifact": artifact, "pinned_sha256": pinned,
