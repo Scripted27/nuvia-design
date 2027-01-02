@@ -36,12 +36,28 @@ import kotlin.math.roundToInt
  * decode concurrency, a byte- and entry-bounded in-memory LRU, and target-sized variants.
  * No disk cache or app-specific data source is introduced.
  */
-class AndroidBitmapImageLoader(
+class AndroidBitmapImageLoader private constructor(
     context: Context,
-    private val budget: ImageMemoryBudget = ImageMemoryBudget(),
-    private val connectTimeoutMs: Int = 5_000,
-    private val readTimeoutMs: Int = 10_000,
+    private val budget: ImageMemoryBudget,
+    private val connectTimeoutMs: Int,
+    private val readTimeoutMs: Int,
+    private val afterCachePublication: (() -> Unit)?,
 ) : ImageLoader<Bitmap>, Closeable {
+    constructor(
+        context: Context,
+        budget: ImageMemoryBudget = ImageMemoryBudget(),
+        connectTimeoutMs: Int = 5_000,
+        readTimeoutMs: Int = 10_000,
+    ) : this(context, budget, connectTimeoutMs, readTimeoutMs, null)
+
+    // Internal instrumentation seam: observe the exact ownership transfer
+    // without modifying the public loader API or holding the cache lock.
+    internal constructor(
+        context: Context,
+        budget: ImageMemoryBudget,
+        afterCachePublication: () -> Unit,
+    ) : this(context, budget, 5_000, 10_000, afterCachePublication)
+
     private val appContext = context.applicationContext
     private val decodePermits = Semaphore(budget.maxConcurrentDecodes)
     private val memoryCache = object : LruCache<ImageCacheKey, Bitmap>(
@@ -147,6 +163,7 @@ class AndroidBitmapImageLoader(
                     }
                 }
             }
+            if (published) afterCachePublication?.invoke()
             if (cancellation.isCancelled) {
                 if (published) {
                     synchronized(memoryCache) {
