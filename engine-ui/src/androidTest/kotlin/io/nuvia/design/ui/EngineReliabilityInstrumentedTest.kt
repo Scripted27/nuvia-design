@@ -3,6 +3,8 @@ package io.nuvia.design.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +31,11 @@ import io.nuvia.design.core.HeroArtwork
 import io.nuvia.design.core.HeroItem
 import io.nuvia.design.core.TabNavigationState
 import io.nuvia.design.core.EngineFocusTokens
+import io.nuvia.design.core.ColorPaletteTokens
 import io.nuvia.design.core.MenuPresentationTokens
+import io.nuvia.design.core.TabPresentationTokens
+import io.nuvia.design.core.ThemeAppearanceTokens
+import io.nuvia.design.core.TypographyCustomizationTokens
 import io.nuvia.design.core.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -253,5 +259,33 @@ class EngineReliabilityInstrumentedTest {
         compose.waitForIdle()
         compose.onNodeWithText("Premier titre").assertIsDisplayed()
         compose.onNodeWithText("Second titre").assertDoesNotExist()
+    }
+
+    @Test
+    fun customizationPanelInsideScrollingHostDoesNotCrash() {
+        // Regression: the panel scrolled itself unconditionally; inside a
+        // host screen that already scrolls it received infinite height
+        // constraints and crashed the settings screen on measure.
+        compose.setContent {
+            EngineTheme(tokens = DesignTokens(themeMode = ThemeMode.DARK)) {
+                Column(Modifier.size(960.dp, 540.dp).verticalScroll(rememberScrollState())) {
+                    EngineCustomizationPanel(
+                        appearance = ThemeAppearanceTokens(), onAppearanceChange = {},
+                        palette = ColorPaletteTokens(
+                            background = 0xFF000000, surface = 0xFF111111,
+                            elevatedSurface = 0xFF222222, primary = 0xFF3366FF,
+                            onPrimary = 0xFFFFFFFF, text = 0xFFFFFFFF,
+                            secondaryText = 0xFFCCCCCC, outline = 0xFF888888,
+                            focus = 0xFFFFCC00,
+                        ),
+                        onPaletteChange = {},
+                        typography = TypographyCustomizationTokens(), onTypographyChange = {},
+                        tabs = TabPresentationTokens(), onTabsChange = {},
+                        menu = MenuPresentationTokens(), onMenuChange = {},
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("APPARENCE — curseurs continus").assertIsDisplayed()
     }
 }
