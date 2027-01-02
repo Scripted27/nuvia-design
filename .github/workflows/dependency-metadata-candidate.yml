@@ -1,11 +1,10 @@
 name: Dependency metadata candidate
+# Manual regeneration only. The committed gradle/verification-metadata.xml
+# is the qualified source of truth; a candidate produced here is untrusted
+# until every fingerprint is independently re-qualified against the
+# official repositories (see dependency-verification.yml).
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - '.github/workflows/dependency-metadata-candidate.yml'
-      - '**/*.gradle.kts'
-      - 'gradle/**'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -24,10 +23,12 @@ jobs:
       - run: sdkmanager --install "platforms;android-37.1"
       - name: Collect untrusted candidate only
         run: |
-          test ! -e gradle/verification-metadata.xml
+          mkdir -p candidate
+          if [ -e gradle/verification-metadata.xml ]; then
+            mv gradle/verification-metadata.xml candidate/committed-verification-metadata.xml
+          fi
           ./gradlew --no-daemon --write-verification-metadata sha256 :engine-core:test :engine-ui:test :demo-android:assembleDebug :demo-tv:assembleDebug :demo-tv:assembleRelease :engine-ui:assembleDebugAndroidTest
           test -s gradle/verification-metadata.xml
-          mkdir -p candidate
           mv gradle/verification-metadata.xml candidate/UNTRUSTED-verification-metadata.xml
           git rev-parse HEAD > candidate/source-commit.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
