@@ -1,0 +1,236 @@
+name: engine-core
+
+on:
+  pull_request:
+  push:
+    branches: ["feat/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engine-core-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Verify independent engine boundary
+        run: |
+          set -Eeuo pipefail
+          python3 tools/test-engine-independence.py
+          python3 tools/check-engine-independence.py --root . --output artifacts/engine-independence.json
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+      - name: Install Android API 37.1 platform
+        run: sdkmanager --install "platforms;android-37.1"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.9.4"
+      - name: Test core and UI, build Compose demo
+        run: bash tools/test-tv-device-benchmark-syntax.sh && gradle --no-daemon --console=plain --info clean :engine-core:test :engine-ui:test :demo-android:assembleDebug :demo-tv:assembleDebug :demo-tv:assembleRelease
+      - name: Record optimized Android TV APK size
+        run: |
+          set -Eeuo pipefail
+          mkdir -p artifacts
+          RELEASE_APK="$(find demo-tv/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+          test -s "$RELEASE_APK"
+          printf 'apk=%s\nbytes=%s\n' "$RELEASE_APK" "$(stat -c '%s' "$RELEASE_APK")" > artifacts/demo-tv-release-size.txt
+          sha256sum "$RELEASE_APK" > artifacts/demo-tv-release-sha256.txt
+      - name: Start API 35 AOSP emulator and collect runtime evidence
+        run: |
+          set -Eeuo pipefail
+          mkdir -p artifacts
+          # GitHub's Ubuntu runner exposes KVM but does not always grant the
+          # runner user access through the kvm group. Fix device permissions
+          # explicitly before launching the x86_64 emulator.
+          if [ ! -c /dev/kvm ]; then
+            echo "KVM device /dev/kvm is unavailable on this runner." >&2
+            exit 1
+          fi
+          sudo chmod 666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          ls -l /dev/kvm
+          sdkmanager --install "emulator" "system-images;android-35;default;x86_64"
+          echo "no" | avdmanager create avd --force --name nuvia-ci --package "system-images;android-35;default;x86_64"
+          test -x "$ANDROID_HOME/emulator/emulator"
+          "$ANDROID_HOME/emulator/emulator" -avd nuvia-ci -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 > artifacts/emulator.log 2>&1 &
+          EMULATOR_PID=$!
+          echo "$EMULATOR_PID" > artifacts/emulator.pid
+          trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
+          adb start-server
+          BOOTED=0
+          for attempt in $(seq 1 900); do
+            if adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -q '^1$'; then
+              BOOTED=1
+              break
+            fi
+            if [ "$((attempt % 15))" -eq 0 ]; then
+              adb start-server >/dev/null 2>&1 || true
+              adb reconnect offline >/dev/null 2>&1 || true
+            fi
+            sleep 1
+          done
+          if [ "$BOOTED" -ne 1 ]; then
+            tail -n 300 artifacts/emulator.log || true
+            echo "AOSP emulator did not complete boot within 900 seconds." >&2
+            exit 1
+          fi
+          PACKAGE_MANAGER_READY=0
+          for attempt in $(seq 1 60); do
+            if timeout 10s adb shell cmd package list packages >/dev/null 2>&1; then
+              PACKAGE_MANAGER_READY=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$PACKAGE_MANAGER_READY" -ne 1 ]; then
+            adb logcat -d -t 16000 > artifacts/boot-logcat.txt || true
+            adb shell getprop > artifacts/boot-getprop.txt 2>&1 || true
+            echo "PackageManager remained unavailable after emulator boot." >&2
+            exit 1
+          fi
+          # Standardize evidence capture to a reproducible 16:9 HD display.
+          adb shell wm size 1280x720
+          adb shell wm density 160
+          adb shell wm size > artifacts/display-profile-size.txt
+          adb shell wm density > artifacts/display-profile-density.txt
+          for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
+            for attempt in $(seq 1 5); do
+              adb shell settings put global "$setting" 0 >/dev/null 2>&1 && break
+              adb reconnect offline >/dev/null 2>&1 || true
+              sleep 2
+            done
+          done
+          bash tools/run-demo-smoke.sh
+      - name: Start Android TV API 36 emulator and validate D-pad demo
+        run: |
+          set -Eeuo pipefail
+          mkdir -p artifacts
+          sudo chmod 666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          sdkmanager --install "emulator" "system-images;android-36;android-tv;x86_64"
+          echo "no" | avdmanager create avd --force --name nuvia-tv-ci --package "system-images;android-36;android-tv;x86_64" --device "tv_1080p"
+          test -x "$ANDROID_HOME/emulator/emulator"
+          mkdir -p "$HOME/.android"
+          # Give the isolated TV ADB server an explicit, job-local identity.
+          # Reusing an implicit/default host key can leave the TV transport
+          # unauthorized when this workflow runs after the API 35 smoke test.
+          export ADB_SERVER_PORT=5038
+          export ANDROID_SERIAL=emulator-5556
+          TV_ADB_KEY="$HOME/.android/adbkey-tv-ci"
+          rm -f "$TV_ADB_KEY" "$TV_ADB_KEY.pub"
+          adb keygen "$TV_ADB_KEY"
+          export ADB_VENDOR_KEYS="$TV_ADB_KEY"
+          # This server is isolated on port 5038; restart only that instance
+          # so it loads the explicit key before the emulator connects.
+          adb kill-server >/dev/null 2>&1 || true
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd nuvia-tv-ci -port 5556 -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 1536 > artifacts/tv-emulator.log 2>&1 &
+          TV_EMULATOR_PID=$!
+          echo "$TV_EMULATOR_PID" > artifacts/tv-emulator.pid
+          trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
+          BOOTED=0
+          for attempt in $(seq 1 240); do
+            TV_STATE="$(adb -s "$ANDROID_SERIAL" get-state 2>/dev/null || true)"
+            TV_BOOT_VALUE=""
+            if [ "$TV_STATE" = "device" ]; then
+              # Read the complete output before testing it. grep -q can close
+              # the pipe early and make adb report a broken pipe under pipefail.
+              TV_BOOT_VALUE="$(timeout 10s adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r' || true)"
+            fi
+            if [ "$TV_STATE" = "device" ] && [ "$TV_BOOT_VALUE" = "1" ]; then
+              BOOTED=1
+              break
+            fi
+            if [ "$((attempt % 15))" -eq 0 ]; then
+              adb start-server >/dev/null 2>&1 || true
+              adb reconnect offline >/dev/null 2>&1 || true
+              adb devices -l >> artifacts/tv-adb-devices.txt 2>&1 || true
+            fi
+            sleep 1
+          done
+          if [ "$BOOTED" -ne 1 ]; then
+            adb devices -l > artifacts/tv-adb-devices.txt 2>&1 || true
+            tail -n 300 artifacts/tv-emulator.log || true
+            echo "Android TV emulator did not complete boot within 180 seconds." >&2
+            exit 1
+          fi
+          PACKAGE_MANAGER_READY=0
+          for attempt in $(seq 1 60); do
+            if timeout 10s adb -s "$ANDROID_SERIAL" shell cmd package list packages >/dev/null 2>&1; then
+              PACKAGE_MANAGER_READY=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$PACKAGE_MANAGER_READY" -ne 1 ]; then
+            adb -s "$ANDROID_SERIAL" logcat -d -t 16000 > artifacts/tv-boot-logcat.txt 2>&1 || true
+            echo "Android TV PackageManager remained unavailable." >&2
+            exit 1
+          fi
+          DISPLAY_CONFIGURED=0
+          DISPLAY_SIZE_OUTPUT=""
+          DISPLAY_DENSITY_OUTPUT=""
+          for attempt in $(seq 1 8); do
+            if DISPLAY_SIZE_OUTPUT="$(timeout 20s adb -s "$ANDROID_SERIAL" shell wm size 2>&1)" &&
+                DISPLAY_DENSITY_OUTPUT="$(timeout 20s adb -s "$ANDROID_SERIAL" shell wm density 2>&1)"; then
+              DISPLAY_CONFIGURED=1
+              break
+            fi
+            adb reconnect offline >/dev/null 2>&1 || true
+            timeout 20s adb -s "$ANDROID_SERIAL" wait-for-device >/dev/null 2>&1 || true
+            sleep 2
+          done
+          if [ "$DISPLAY_CONFIGURED" -ne 1 ]; then
+            adb devices -l > artifacts/tv-adb-devices.txt 2>&1 || true
+            adb -s "$ANDROID_SERIAL" logcat -d -t 12000 > artifacts/tv-display-setup-logcat.txt 2>&1 || true
+            tail -n 200 artifacts/tv-emulator.log || true
+            echo "Android TV emulator ADB did not remain stable while configuring the display." >&2
+            printf 'last_wm_size_output=%s\\nlast_wm_density_output=%s\\n' "$DISPLAY_SIZE_OUTPUT" "$DISPLAY_DENSITY_OUTPUT" >&2
+            exit 1
+          fi
+          # Persist the successful responses from the retry loop itself. A second
+          # pair of ADB calls here could fail after configuration already succeeded.
+          printf '%s\\n' "$DISPLAY_SIZE_OUTPUT" > artifacts/tv-display-size.txt
+          printf '%s\\n' "$DISPLAY_DENSITY_OUTPUT" > artifacts/tv-display-density.txt
+          TEST_RC=0
+          gradle --no-daemon --console=plain :engine-ui:connectedDebugAndroidTest || TEST_RC=$?
+          find engine-ui/build/outputs/androidTest-results -name '*.xml' -exec cat {} + 2>/dev/null || true
+          # NUV-PIS-006: premium render metrics must reach CI logs + artefact,
+          # not stay buried in device logcat (PIS-005 defect). Emulator only.
+          mkdir -p artifacts
+          adb -s "$ANDROID_SERIAL" logcat -d -t 20000 > artifacts/tv-test-logcat.txt 2>/dev/null || true
+          grep -h "ENGINE_RENDER_METRIC" artifacts/tv-test-logcat.txt > artifacts/render-metrics.txt || true
+          find engine-ui/build/outputs/androidTest-results -name '*.xml' -exec grep -h "ENGINE_RENDER_METRIC" {} + >> artifacts/render-metrics.txt 2>/dev/null || true
+          sort -u artifacts/render-metrics.txt -o artifacts/render-metrics.txt
+          echo "=== ENGINE_RENDER_METRIC (emulator SwiftShader, not MiBox) ==="
+          cat artifacts/render-metrics.txt
+          if [ "$TEST_RC" -eq 0 ] && [ ! -s artifacts/render-metrics.txt ]; then
+            echo "Render metrics missing from CI logs/artefact" >&2
+            exit 1
+          fi
+          if [ "$TEST_RC" -ne 0 ]; then exit "$TEST_RC"; fi
+          bash tools/run-tv-demo-smoke.sh
+          bash tools/run-render-benchmark.sh
+      - name: Upload demo evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compose-demo-evidence
+          path: |
+            artifacts/
+            demo-android/build/outputs/apk/debug/demo-android-debug.apk
+            demo-tv/build/outputs/apk/debug/demo-tv-debug.apk
+            demo-tv/build/outputs/apk/release/*.apk
+          if-no-files-found: warn
