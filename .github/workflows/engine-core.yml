@@ -18,27 +18,25 @@ jobs:
     timeout-minutes: 40
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - name: Verify independent engine boundary
         run: |
           set -Eeuo pipefail
           python3 tools/test-engine-independence.py
           python3 tools/check-engine-independence.py --root . --output artifacts/engine-independence.json
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:
           distribution: temurin
           java-version: "17"
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
       - name: Install Android API 37.1 platform
         run: sdkmanager --install "platforms;android-37.1"
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "9.9.4"
       - name: Test core and UI, build Compose demo
-        run: bash tools/test-tv-device-benchmark-syntax.sh && gradle --no-daemon --console=plain --info clean :engine-core:test :engine-ui:test :demo-android:assembleDebug :demo-tv:assembleDebug :demo-tv:assembleRelease
+        run: bash tools/test-tv-device-benchmark-syntax.sh && ./gradlew --no-daemon --console=plain --info clean :engine-core:test :engine-ui:test :demo-android:assembleDebug :demo-tv:assembleDebug :demo-tv:assembleRelease
       - name: Record optimized Android TV APK size
         run: |
           set -Eeuo pipefail
@@ -205,7 +203,7 @@ jobs:
           printf '%s\\n' "$DISPLAY_SIZE_OUTPUT" > artifacts/tv-display-size.txt
           printf '%s\\n' "$DISPLAY_DENSITY_OUTPUT" > artifacts/tv-display-density.txt
           TEST_RC=0
-          gradle --no-daemon --console=plain :engine-ui:connectedDebugAndroidTest || TEST_RC=$?
+          ./gradlew --no-daemon --console=plain :engine-ui:connectedDebugAndroidTest || TEST_RC=$?
           find engine-ui/build/outputs/androidTest-results -name '*.xml' -exec cat {} + 2>/dev/null || true
           # NUV-PIS-006: premium render metrics must reach CI logs + artefact,
           # not stay buried in device logcat (PIS-005 defect). Emulator only.
@@ -225,7 +223,7 @@ jobs:
           bash tools/run-render-benchmark.sh
       - name: Upload demo evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: compose-demo-evidence
           path: |
