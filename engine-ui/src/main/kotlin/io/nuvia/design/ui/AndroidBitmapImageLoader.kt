@@ -36,12 +36,28 @@ import kotlin.math.roundToInt
  * decode concurrency, a byte- and entry-bounded in-memory LRU, and target-sized variants.
  * No disk cache or app-specific data source is introduced.
  */
-class AndroidBitmapImageLoader(
+class AndroidBitmapImageLoader private constructor(
     context: Context,
-    private val budget: ImageMemoryBudget = ImageMemoryBudget(),
-    private val connectTimeoutMs: Int = 5_000,
-    private val readTimeoutMs: Int = 10_000,
+    private val budget: ImageMemoryBudget,
+    private val connectTimeoutMs: Int,
+    private val readTimeoutMs: Int,
+    private val afterCachePublication: (() -> Unit)?,
 ) : ImageLoader<Bitmap>, Closeable {
+    constructor(
+        context: Context,
+        budget: ImageMemoryBudget = ImageMemoryBudget(),
+        connectTimeoutMs: Int = 5_000,
+        readTimeoutMs: Int = 10_000,
+    ) : this(context, budget, connectTimeoutMs, readTimeoutMs, null)
+
+    // Internal instrumentation seam: observe the exact ownership transfer
+    // without modifying the public loader API or holding the cache lock.
+    internal constructor(
+        context: Context,
+        budget: ImageMemoryBudget,
+        afterCachePublication: () -> Unit,
+    ) : this(context, budget, 5_000, 10_000, afterCachePublication)
+
     private val appContext = context.applicationContext
     private val decodePermits = Semaphore(budget.maxConcurrentDecodes)
     private val memoryCache = object : LruCache<ImageCacheKey, Bitmap>(
@@ -59,7 +75,7 @@ class AndroidBitmapImageLoader(
         request: ImageLoadRequest,
         cancellation: PrefetchCancellation,
     ): ImageLoadResult<Bitmap> {
-        cancellation.throwIfCancelled()
+        if (cancellation.isCancelled) return ImageLoadResult.Cancelled
         if (request.cachePolicy != ImageCachePolicy.BYPASS) {
             memoryCache.get(request.key)?.let { cached ->
                 if (!cached.isRecycled) return ready(cached)
@@ -77,7 +93,7 @@ class AndroidBitmapImageLoader(
 
         try {
             while (!decodePermits.tryAcquire(100, TimeUnit.MILLISECONDS)) {
-                cancellation.throwIfCancelled()
+                if (cancellation.isCancelled) return ImageLoadResult.Cancelled
             }
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
@@ -115,37 +131,47 @@ class AndroidBitmapImageLoader(
                 encoded.size,
                 BitmapFactory.Options().apply { inSampleSize = sampleSize; inPreferredConfig = Bitmap.Config.ARGB_8888 },
             ) ?: return ImageLoadResult.Empty
-            cancellation.throwIfCancelled()
-            val output = scaleImageVariant(
-                decoded,
-                request.key.targetWidthPx,
-                request.key.targetHeightPx,
-                request.key.scaleMode,
-            )
+            if (cancellation.isCancelled) {
+                decoded.recycle()
+                return ImageLoadResult.Cancelled
+            }
+            val output = try {
+                scaleImageVariant(
+                    decoded,
+                    request.key.targetWidthPx,
+                    request.key.targetHeightPx,
+                    request.key.scaleMode,
+                )
+            } catch (failure: Exception) {
+                if (!decoded.isRecycled) decoded.recycle()
+                throw failure
+            }
             if (output !== decoded && !decoded.isRecycled) decoded.recycle()
-            if (
-                request.cachePolicy != ImageCachePolicy.BYPASS &&
+            // Publication transfers ownership. Another load may obtain the bitmap
+            // immediately, even if this request is cancelled before returning.
+            var published = false
+            if (request.cachePolicy != ImageCachePolicy.BYPASS &&
                 budget.canCache(output.allocationByteCount.toLong())
             ) {
                 synchronized(memoryCache) {
-                    // Never cache (or deliver) a variant cancelled mid-decode:
-                    // a partial/stale entry must not survive cancellation.
-                    // (No throw here: the caller recycles the output below.)
-                    if (!cancellation.isCancelled) memoryCache.put(request.key, output)
-                    while (memoryCache.snapshot().size > budget.maxEntries) {
-                        val eldestKey = memoryCache.snapshot().keys.firstOrNull() ?: break
-                        memoryCache.remove(eldestKey)
+                    if (!cancellation.isCancelled) {
+                        memoryCache.put(request.key, output)
+                        published = true
+                        val snapshot = memoryCache.snapshot()
+                        val extra = snapshot.size - budget.maxEntries
+                        if (extra > 0) snapshot.keys.take(extra).forEach { memoryCache.remove(it) }
                     }
                 }
             }
+            if (published) afterCachePublication?.invoke()
             if (cancellation.isCancelled) {
-                // Remove from the cache before recycling, atomically with
-                // respect to cache readers: a cancelled bitmap must not
-                // remain cached in recycled state and be served later.
-                synchronized(memoryCache) {
-                    if (memoryCache.get(request.key) === output) memoryCache.remove(request.key)
+                if (published) {
+                    synchronized(memoryCache) {
+                        if (memoryCache.get(request.key) === output) memoryCache.remove(request.key)
+                    }
+                } else if (!output.isRecycled) {
+                    output.recycle()
                 }
-                if (!output.isRecycled) output.recycle()
                 return ImageLoadResult.Cancelled
             }
             return ready(output)

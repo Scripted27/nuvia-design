@@ -1,5 +1,15 @@
 pluginManagement {
-    repositories { google(); gradlePluginPortal(); mavenCentral() }
+    repositories {
+        google()
+        exclusiveContent {
+            forRepository { gradlePluginPortal() }
+            filter {
+                includeGroup("org.jetbrains.kotlin.jvm")
+                includeGroup("org.jetbrains.kotlin.plugin.compose")
+            }
+        }
+        mavenCentral()
+    }
 }
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
