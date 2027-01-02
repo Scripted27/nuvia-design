@@ -13,7 +13,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -115,13 +120,14 @@ fun HeroBannerState(
             .background(Color(colors.containerArgb)),
     ) {
         if (items.isEmpty()) {
+            val strings = LocalEngineStrings.current
             val message = when (state) {
-                HeroContentState.Loading -> "Chargement de la sélection…"
-                HeroContentState.Empty -> "Aucun contenu à la une"
-                HeroContentState.Offline -> "Contenu indisponible hors ligne"
-                HeroContentState.Cancelled -> "Chargement interrompu"
-                is HeroContentState.Failed -> "Sélection momentanément indisponible"
-                else -> "Aucun contenu à la une"
+                HeroContentState.Loading -> strings.heroLoading
+                HeroContentState.Empty -> strings.heroEmpty
+                HeroContentState.Offline -> strings.heroOffline
+                HeroContentState.Cancelled -> strings.heroCancelled
+                is HeroContentState.Failed -> strings.heroFailed
+                else -> strings.heroEmpty
             }
             Text(message, Modifier.align(Alignment.Center).padding(24.dp), color = Color(colors.contentArgb), fontSize = 20.sp)
         } else {
@@ -164,12 +170,18 @@ fun HeroBannerState(
                     item.actions.filter { it.enabled }.forEach { action ->
                         var focused by remember(item.id, action.id) { mutableStateOf(false) }
                         Box(
-                            Modifier.clip(RoundedCornerShape(10.dp))
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.clip(RoundedCornerShape(10.dp))
                                 .background(if (focused) Color(colors.accentArgb) else Color(colors.contentArgb).copy(alpha = 0.14f))
                                 .border(2.dp, if (focused) Color(colors.contentArgb) else Color(colors.contentArgb).copy(alpha = 0.24f), RoundedCornerShape(10.dp))
                                 .onFocusChanged { focused = it.isFocused }
                                 .clickable { onAction(item, action) }
                                 .focusable()
+                                .heightIn(min = 48.dp)
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Button
+                                    contentDescription = action.label
+                                }
                                 .padding(horizontal = 16.dp, vertical = 8.dp),
                         ) {
                             Text(action.label, color = if (focused) Color(colors.onAccentArgb) else Color(colors.contentArgb),

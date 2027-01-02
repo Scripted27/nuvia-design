@@ -17,6 +17,18 @@ class VisualTokensTest {
     }
 
     @Test
+    fun defaultPalettesMeetAaContrastForTextAndOutline() {
+        // Regression: light outline measured 4.16:1 on surface (< AA 4.5:1).
+        for (palette in listOf(ColorPalettes.light, ColorPalettes.dark)) {
+            assertTrue(contrastRatio(palette.text, palette.surface) >= 4.5)
+            assertTrue(contrastRatio(palette.secondaryText, palette.surface) >= 4.5)
+            assertTrue(contrastRatio(palette.outline, palette.surface) >= 4.5)
+            assertTrue(contrastRatio(palette.outline, palette.background) >= 4.5)
+            assertTrue(contrastRatio(palette.focus, palette.surface) >= 4.5)
+        }
+    }
+
+    @Test
     fun palettesContainUnsignedArgbValues() {
         val palette = ColorPalettes.dark
         assertTrue(palette.background in 0L..0xFFFFFFFFL)

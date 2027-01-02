@@ -15,7 +15,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -51,7 +54,11 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -165,6 +172,7 @@ fun EngineButton(
             .focusable(enabled = enabled)
             .engineFocusVisual(focused, enabled, focusTokens)
             .background(container)
+            .heightIn(min = 48.dp)
             .padding(horizontal = 20.dp, vertical = 12.dp)
             .semantics {
                 contentDescription = label
@@ -175,8 +183,9 @@ fun EngineButton(
     ) {
         Text(
             text = label,
+            // Disabled text keeps AA contrast (alpha 0.5 measured 3.36:1).
             color = if (enabled) MaterialTheme.colorScheme.onSurface
-            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+            else MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = if (focused || selected) FontWeight.Bold else FontWeight.Medium,
         )
     }
@@ -262,7 +271,8 @@ fun EngineRow(
                 color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 24.dp, bottom = 12.dp),
+                modifier = Modifier.padding(start = 24.dp, bottom = 12.dp)
+                    .semantics { heading() },
             )
         }
         LazyRow(
@@ -307,18 +317,23 @@ private fun EngineStateScaffold(
         modifier = modifier
             .fillMaxWidth()
             .padding(32.dp)
-            .semantics { contentDescription = listOfNotNull(title, message).joinToString(", ") },
+            // Announced when it appears/changes; children keep their own
+            // semantics instead of a duplicated merged description.
+            .semantics { liveRegion = LiveRegionMode.Polite },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (kind == EngineContentStateKind.LOADING) {
+        if (kind == EngineContentStateKind.LOADING &&
+            !EnginePremium.renderProfile().reduceMotion
+        ) {
             CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
         }
         Text(
-            text = title,
+            text = resolvedTitle,
             color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
+            modifier = Modifier.semantics { heading() },
         )
         if (message != null) {
             Text(text = message, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -331,10 +346,13 @@ private fun EngineStateScaffold(
 
 @Composable
 fun EngineLoadingState(
-    title: String = "Chargement…",
+    title: String? = null,
     message: String? = null,
     modifier: Modifier = Modifier,
-) = EngineStateScaffold(EngineContentStateKind.LOADING, title, message, modifier, null, null)
+) = EngineStateScaffold(
+    EngineContentStateKind.LOADING, title ?: LocalEngineStrings.current.loading,
+    message, modifier, null, null,
+)
 
 @Composable
 fun EngineEmptyState(
@@ -350,9 +368,12 @@ fun EngineErrorState(
     title: String,
     message: String? = null,
     modifier: Modifier = Modifier,
-    retryLabel: String = "Réessayer",
+    retryLabel: String? = null,
     onRetry: (() -> Unit)? = null,
-) = EngineStateScaffold(EngineContentStateKind.ERROR, title, message, modifier, retryLabel, onRetry)
+) = EngineStateScaffold(
+    EngineContentStateKind.ERROR, title, message, modifier,
+    retryLabel ?: LocalEngineStrings.current.retry, onRetry,
+)
 
 @Composable
 fun EngineUnavailableState(
@@ -386,7 +407,10 @@ fun EngineSliderSetting(
             valueRange = valueRange,
             steps = steps,
             enabled = enabled,
-            modifier = Modifier.semantics { contentDescription = label },
+            modifier = Modifier.semantics {
+                contentDescription = label
+                if (valueLabel != null) stateDescription = valueLabel
+            },
         )
     }
 }
@@ -441,9 +465,16 @@ fun <T> EngineSelectionSetting(
     focusTokens: EngineFocusTokens = EngineFocusTokens(),
 ) {
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
-        Text(text = label, color = MaterialTheme.colorScheme.onSurface)
+        Text(
+            text = label, color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { heading() },
+        )
         Spacer(modifier = Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Options stay reachable when they overflow the viewport width.
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             options.forEach { option ->
                 EngineButton(
                     label = optionLabel(option),
@@ -466,9 +497,12 @@ fun <T> EngineSelectionSetting(
 fun EngineThemePreview(
     appearance: ThemeAppearanceTokens,
     modifier: Modifier = Modifier,
-    title: String = "Aperçu du thème",
-    sampleText: String = "Texte d'exemple",
+    title: String? = null,
+    sampleText: String? = null,
 ) {
+    val strings = LocalEngineStrings.current
+    val resolvedTitle = title ?: strings.themePreviewTitle
+    val resolvedSample = sampleText ?: strings.themePreviewSample
     val surface = MaterialTheme.colorScheme.surface.copy(alpha = appearance.materialOpacity)
     Column(
         modifier = modifier
@@ -477,16 +511,16 @@ fun EngineThemePreview(
             .background(surface)
             .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(20.dp))
             .padding(20.dp)
-            .semantics { contentDescription = title },
+            .semantics { contentDescription = resolvedTitle },
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            text = title,
+            text = resolvedTitle,
             color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
-        EngineText(text = sampleText, appearance = appearance)
+        EngineText(text = resolvedSample, appearance = appearance)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             EngineBadge(text = "Flou ${appearance.blurRadiusDp.toInt()} dp")
             EngineBadge(text = "Opacité ${(appearance.materialOpacity * 100).toInt()} %")

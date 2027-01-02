@@ -32,7 +32,7 @@ object ColorPalettes {
         onPrimary = 0xFFFFFFFFL,
         text = 0xFF171A20L,
         secondaryText = 0xFF555D6BL,
-        outline = 0xFF747D8BL,
+        outline = 0xFF66707EL, // >= 4.5:1 on light background and surface
         focus = 0xFF176B58L,
     )
 

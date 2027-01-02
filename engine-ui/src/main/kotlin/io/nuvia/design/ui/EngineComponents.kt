@@ -65,6 +65,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -91,6 +95,30 @@ import io.nuvia.design.core.ThemeAppearanceTokens
 import io.nuvia.design.core.applyToColor
 import io.nuvia.design.core.reduceTabNavigation
 
+/**
+ * Host-supplied user-visible strings for engine defaults. The engine ships
+ * French defaults (its current product language); a host localising its
+ * interface passes its own values through [EngineTheme] instead of the
+ * engine hard-coding one language. Explicit per-component labels always win.
+ */
+data class EngineStrings(
+    val loading: String = "Chargement…",
+    val retry: String = "Réessayer",
+    val themePreviewTitle: String = "Aperçu du thème",
+    val themePreviewSample: String = "Texte d'exemple",
+    val heroLoading: String = "Chargement de la sélection…",
+    val heroEmpty: String = "Aucun contenu à la une",
+    val heroOffline: String = "Contenu indisponible hors ligne",
+    val heroCancelled: String = "Chargement interrompu",
+    val heroFailed: String = "Sélection momentanément indisponible",
+    val mediaLoading: String = "Chargement du média",
+    val mediaIdle: String = "Aucun média",
+    val mediaError: String = "Média momentanément indisponible",
+    val mediaUnavailable: String = "Média indisponible sur cet appareil",
+)
+
+internal val LocalEngineStrings = staticCompositionLocalOf { EngineStrings() }
+
 private val LocalEngineTypographyCustomization = staticCompositionLocalOf { TypographyCustomizationTokens() }
 private val LocalEngineAppearance = staticCompositionLocalOf { ThemeAppearanceTokens() }
 internal val LocalEngineTabVertical = staticCompositionLocalOf { false }
@@ -104,6 +132,7 @@ fun EngineTheme(
     appearance: ThemeAppearanceTokens = ThemeAppearanceTokens(),
     typographyCustomization: TypographyCustomizationTokens = TypographyCustomizationTokens(),
     renderProfile: EngineRenderProfileTokens = EngineRenderProfileTokens(),
+    strings: EngineStrings = EngineStrings(),
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -129,6 +158,7 @@ fun EngineTheme(
         LocalEngineTypographyCustomization provides typographyCustomization,
         LocalEngineAppearance provides appearance,
         LocalEngineRenderProfile provides resolvedRenderProfile,
+        LocalEngineStrings provides strings,
     ) {
         MaterialTheme(
             colorScheme = resolvedScheme,
@@ -363,6 +393,12 @@ fun EngineTabBar(
                             if (next != navigation) onNavigationChange(next)
                         }
                         .focusable(enabled = tab.enabled)
+                        .heightIn(min = 48.dp)
+                        .semantics(mergeDescendants = true) {
+                            role = androidx.compose.ui.semantics.Role.Tab
+                            this.selected = selected
+                            contentDescription = tab.label
+                        }
                         .clip(shape)
                         .background(container)
                         .border(
@@ -474,18 +510,24 @@ internal fun ColorPaletteTokens.toComposeColorScheme(darkTheme: Boolean): ColorS
     return if (darkTheme) {
         darkColorScheme(
             primary = colors[0], onPrimary = colors[1],
+            primaryContainer = colors[6], onPrimaryContainer = colors[5],
+            secondaryContainer = colors[6], onSecondaryContainer = colors[5],
+            tertiary = colors[9], onTertiary = colors[1],
             background = colors[2], onBackground = colors[3],
             surface = colors[4], onSurface = colors[5],
             surfaceVariant = colors[6], onSurfaceVariant = colors[7],
-            outline = colors[8], secondary = colors[9],
+            outline = colors[8], outlineVariant = colors[8], secondary = colors[9],
         )
     } else {
         lightColorScheme(
             primary = colors[0], onPrimary = colors[1],
+            primaryContainer = colors[6], onPrimaryContainer = colors[5],
+            secondaryContainer = colors[6], onSecondaryContainer = colors[5],
+            tertiary = colors[9], onTertiary = colors[1],
             background = colors[2], onBackground = colors[3],
             surface = colors[4], onSurface = colors[5],
             surfaceVariant = colors[6], onSurfaceVariant = colors[7],
-            outline = colors[8], secondary = colors[9],
+            outline = colors[8], outlineVariant = colors[8], secondary = colors[9],
         )
     }
 }
@@ -656,10 +698,16 @@ fun HeroBannerGallery(
                         Box(
                             Modifier.clickable { onAction(action) }.focusable()
                                 .onFocusChanged { onActionFocusChanged(action, it.isFocused) }
+                                .heightIn(min = 48.dp)
+                                .semantics(mergeDescendants = true) {
+                                    role = androidx.compose.ui.semantics.Role.Button
+                                    contentDescription = action.label
+                                }
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.82f))
                                 .border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
                                 .padding(horizontal = 20.dp, vertical = 12.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
                             Text(action.label, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                         }

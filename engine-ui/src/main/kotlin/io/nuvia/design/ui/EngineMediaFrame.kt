@@ -198,10 +198,12 @@ private fun BoxScope.EngineMediaStateOverlay(state: EngineMediaState, message: S
             Box(
                 Modifier.fillMaxSize()
                     .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.35f))
-                    .semantics { contentDescription = message ?: "Chargement du média" },
+                    .semantics { contentDescription = message ?: LocalEngineStrings.current.mediaLoading },
                 contentAlignment = Alignment.Center,
             ) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                if (!EnginePremium.renderProfile().reduceMotion) {
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                }
             }
         }
         EngineMediaState.PAUSED -> {
@@ -211,10 +213,11 @@ private fun BoxScope.EngineMediaStateOverlay(state: EngineMediaState, message: S
             )
         }
         EngineMediaState.IDLE, EngineMediaState.ERROR, EngineMediaState.UNAVAILABLE -> {
+            val strings = LocalEngineStrings.current
             val fallback = when (state) {
-                EngineMediaState.IDLE -> "Aucun média"
-                EngineMediaState.ERROR -> "Média momentanément indisponible"
-                else -> "Média indisponible sur cet appareil"
+                EngineMediaState.IDLE -> strings.mediaIdle
+                EngineMediaState.ERROR -> strings.mediaError
+                else -> strings.mediaUnavailable
             }
             Box(
                 Modifier.fillMaxSize()

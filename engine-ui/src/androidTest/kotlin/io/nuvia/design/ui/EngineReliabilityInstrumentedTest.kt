@@ -12,7 +12,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -65,13 +67,15 @@ class EngineReliabilityInstrumentedTest {
                 }
             }
         }
-        compose.onNodeWithText("Beta").assertIsFocused()
+        compose.onNodeWithText("Beta").assertIsFocused().assertIsSelected()
+        compose.onNodeWithText("Beta").assertHeightIsAtLeast(48.dp)
         compose.onNodeWithText("Beta").performKeyInput { pressKey(Key.DirectionLeft) }
         compose.waitForIdle()
         compose.onNodeWithText("Alpha").assertIsFocused()
         compose.onNodeWithText("Alpha").performKeyInput { pressKey(Key.DirectionRight) }
         compose.waitForIdle()
-        compose.onNodeWithText("Beta").assertIsFocused()
+        compose.onNodeWithText("Beta").assertIsFocused().assertIsSelected()
+        compose.onNodeWithText("Beta").assertHeightIsAtLeast(48.dp)
         compose.onNodeWithText("Beta").performKeyInput { pressKey(Key.DirectionRight) }
         compose.waitForIdle()
         compose.onNodeWithText("Gamma").assertIsFocused()
@@ -208,6 +212,23 @@ class EngineReliabilityInstrumentedTest {
         assertTrue(profile.reduceMotion)
         assertEquals(0f, profile.material.blurRadiusDp)
         assertEquals(0, profile.focus.animationDurationMs)
+    }
+
+    @Test
+    fun hostStringsAndButtonTargetSize() {
+        compose.setContent {
+            EngineTheme(
+                tokens = DesignTokens(themeMode = ThemeMode.DARK),
+                strings = EngineStrings(loading = "Loading custom"),
+            ) {
+                Column(Modifier.size(960.dp, 540.dp)) {
+                    EngineLoadingState()
+                    EngineButton(label = "Cible", onClick = {})
+                }
+            }
+        }
+        compose.onNodeWithText("Loading custom").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Cible").assertHeightIsAtLeast(48.dp)
     }
 
     @Test
