@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -51,7 +53,12 @@ fun EngineCustomizationPanel(
     val fontOptions = FontFamilyCatalog.options
     val selectedFontIndex = fontOptions.indexOfFirst { it.id == typography.fontFamilyId }.coerceAtLeast(0)
 
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // The panel is taller than a TV viewport: it scrolls, and D-pad focus
+    // brings each control into view instead of leaving actions off-screen.
+    Column(
+        modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Text("APPARENCE — curseurs continus")
         SliderRow("Flou", appearance.blurRadiusDp, 0f..100f) {
             onAppearanceChange(appearance.copy(blurRadiusDp = it))

@@ -2,6 +2,7 @@ package io.nuvia.design.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +14,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
@@ -23,6 +25,8 @@ import io.nuvia.design.core.EngineRenderProfileTokens
 import io.nuvia.design.core.HeroArtwork
 import io.nuvia.design.core.HeroItem
 import io.nuvia.design.core.TabNavigationState
+import io.nuvia.design.core.EngineFocusTokens
+import io.nuvia.design.core.MenuPresentationTokens
 import io.nuvia.design.core.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -71,6 +75,118 @@ class EngineReliabilityInstrumentedTest {
         compose.onNodeWithText("Beta").performKeyInput { pressKey(Key.DirectionRight) }
         compose.waitForIdle()
         compose.onNodeWithText("Gamma").assertIsFocused()
+    }
+
+    @Test
+    fun dialogRequesterSwapDoesNotStealFocusAndCloseRestoresLatest() {
+        compose.setContent {
+            EngineTheme(tokens = DesignTokens(themeMode = ThemeMode.DARK)) {
+                var open by remember { mutableStateOf(false) }
+                var useSecond by remember { mutableStateOf(false) }
+                val first = remember { FocusRequester() }
+                val second = remember { FocusRequester() }
+                Column(Modifier.size(960.dp, 540.dp)) {
+                    Row {
+                        EngineButton(
+                            label = "Premier", onClick = { open = true },
+                            modifier = Modifier.then(
+                                androidx.compose.ui.focus.focusRequester(first),
+                            ),
+                            focusTokens = EngineFocusTokens(
+                                requestInitialFocus = true, animationDurationMs = 0,
+                            ),
+                        )
+                        EngineButton(
+                            label = "Second", onClick = {},
+                            modifier = Modifier.then(
+                                androidx.compose.ui.focus.focusRequester(second),
+                            ),
+                            focusTokens = EngineFocusTokens(animationDurationMs = 0),
+                        )
+                    }
+                    EngineButton(
+                        label = "Basculer", onClick = { useSecond = true },
+                        focusTokens = EngineFocusTokens(animationDurationMs = 0),
+                    )
+                    if (open) {
+                        EngineDialog(
+                            title = "Confirmer ?",
+                            primaryLabel = "Valider", onPrimary = {},
+                            secondaryLabel = "Annuler",
+                            onSecondary = { useSecond = true },
+                            onDismiss = { open = false },
+                            initialFocus = EngineDialogInitialFocus.SECONDARY,
+                            focusTokens = EngineFocusTokens(animationDurationMs = 0),
+                            restoreFocusRequester = if (useSecond) second else first,
+                        )
+                    }
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Premier").assertIsFocused()
+        compose.onNodeWithContentDescription("Premier").performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Annuler").assertIsFocused()
+        // Swapping the restore requester while open must not move focus
+        // behind the dialog.
+        compose.onNodeWithContentDescription("Annuler").performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Annuler").assertIsFocused()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Second").assertIsFocused()
+    }
+
+    @Test
+    fun backdropMenuConfinesFocusAndRestoresOnClose() {
+        compose.setContent {
+            EngineTheme(tokens = DesignTokens(themeMode = ThemeMode.DARK)) {
+                var open by remember { mutableStateOf(false) }
+                val opener = remember { FocusRequester() }
+                Box(Modifier.size(960.dp, 540.dp)) {
+                    EngineButton(
+                        label = "Menu", onClick = { open = true },
+                        modifier = Modifier.then(
+                            androidx.compose.ui.focus.focusRequester(opener),
+                        ),
+                        focusTokens = EngineFocusTokens(
+                            requestInitialFocus = true, animationDurationMs = 0,
+                        ),
+                    )
+                    EngineBackdropMenuDialog(
+                        visible = open,
+                        tokens = MenuPresentationTokens(),
+                        onDismissRequest = { open = false },
+                        paneTitle = "Menu de test",
+                        restoreFocusRequester = opener,
+                    ) {
+                        Column {
+                            EngineButton(
+                                label = "Action un", onClick = {},
+                                focusTokens = EngineFocusTokens(animationDurationMs = 0),
+                            )
+                            EngineButton(
+                                label = "Action deux", onClick = {},
+                                focusTokens = EngineFocusTokens(animationDurationMs = 0),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Menu").assertIsFocused()
+        compose.onNodeWithContentDescription("Menu").performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Action un").assertIsFocused()
+        compose.onNodeWithContentDescription("Action un").performKeyInput { pressKey(Key.DirectionDown) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Action deux").assertIsFocused()
+        compose.onNodeWithContentDescription("Action deux").performKeyInput { pressKey(Key.DirectionDown) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Action deux").assertIsFocused()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Menu").assertIsFocused()
     }
 
     @Test

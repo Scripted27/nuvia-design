@@ -16,7 +16,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +54,7 @@ import io.nuvia.design.core.resolve
  * When the device/API/window cannot provide backdrop blur, BLURRED_PREVIEW resolves
  * to an opaque menu surface. The saved token choice is not mutated.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun EngineBackdropMenuDialog(
     visible: Boolean,
@@ -49,8 +63,20 @@ fun EngineBackdropMenuDialog(
     modifier: Modifier = Modifier,
     dimAmount: Float = 0.18f,
     backdropBlurSupportedOverride: Boolean? = null,
+    /** Accessibility pane title announced for the menu window. */
+    paneTitle: String? = null,
+    /** Focus returns here when the menu closes, when the host provides one. */
+    restoreFocusRequester: FocusRequester? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    // Restore only on close, never when the host swaps the requester
+    // instance while the menu is open.
+    val latestRestoreRequester by rememberUpdatedState(restoreFocusRequester)
+    DisposableEffect(visible) {
+        onDispose {
+            if (visible) latestRestoreRequester?.let { runCatching { it.requestFocus() } }
+        }
+    }
     if (!visible) return
     require(dimAmount.isFinite() && dimAmount in 0f..1f)
     Dialog(
@@ -119,9 +145,26 @@ fun EngineBackdropMenuDialog(
                 MenuPlacement.FIXED -> Alignment.TopEnd
                 MenuPlacement.FLOATING -> Alignment.CenterEnd
             }
+            val menuFocusRequester = remember { FocusRequester() }
+            LaunchedEffect(Unit) {
+                // Initial focus goes to the first focusable menu item.
+                runCatching { menuFocusRequester.requestFocus() }
+            }
             Box(
                 modifier = modifier
                     .align(alignment)
+                    // D-pad focus search must never leave the menu window.
+                    .focusProperties { exit = { FocusRequester.Cancel } }
+                    .focusRequester(menuFocusRequester)
+                    .focusGroup()
+                    .then(
+                        if (paneTitle != null) {
+                            Modifier.semantics { this.paneTitle = paneTitle }
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .verticalScroll(rememberScrollState())
                     .offset(tokens.offsetXDp.dp, tokens.offsetYDp.dp)
                     .width(tokens.widthDp.dp)
                     .then(if (tokens.heightDp > 0f) Modifier.height(tokens.heightDp.dp) else Modifier)
