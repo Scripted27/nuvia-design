@@ -1,0 +1,38 @@
+name: Dependency metadata candidate
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/dependency-metadata-candidate.yml'
+      - '**/*.gradle.kts'
+      - 'gradle/**'
+permissions:
+  contents: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - run: sdkmanager --install "platforms;android-37.1"
+      - name: Collect untrusted candidate only
+        run: |
+          test ! -e gradle/verification-metadata.xml
+          ./gradlew --no-daemon --write-verification-metadata sha256 :engine-core:test :engine-ui:test :demo-android:assembleDebug :demo-tv:assembleDebug :demo-tv:assembleRelease :engine-ui:assembleDebugAndroidTest
+          test -s gradle/verification-metadata.xml
+          mkdir -p candidate
+          mv gradle/verification-metadata.xml candidate/UNTRUSTED-verification-metadata.xml
+          git rev-parse HEAD > candidate/source-commit.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: untrusted-dependency-metadata-candidate
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 7
