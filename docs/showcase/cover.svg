@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="title">
+<title id="title">Nuvia Design — Moteur graphique Compose</title>
+<defs>
+<linearGradient id="night" x2="1" y2="0.3"><stop stop-color="#081225"/><stop offset="1" stop-color="#49234e"/></linearGradient>
+<linearGradient id="ink" x2="1" y2="1"><stop stop-color="#ffc68b"/><stop offset="1" stop-color="#fa638b"/></linearGradient>
+</defs>
+<rect width="1200" height="320" rx="24" fill="url(#night)"/>
+<g fill="none" stroke="#ffc68b" opacity=".17"><circle cx="950" cy="170" r="145"/><circle cx="950" cy="170" r="164"/><circle cx="950" cy="170" r="183"/><circle cx="950" cy="170" r="202"/><circle cx="950" cy="170" r="221"/><circle cx="950" cy="170" r="240"/><circle cx="950" cy="170" r="259"/><circle cx="950" cy="170" r="278"/><circle cx="950" cy="170" r="297"/><circle cx="950" cy="170" r="316"/><circle cx="950" cy="170" r="335"/><circle cx="950" cy="170" r="354"/><circle cx="950" cy="170" r="373"/></g>
+<path d="M75 186V103L147 186V103" fill="none" stroke="url(#ink)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+<g font-family="DejaVu Sans, sans-serif"><text x="185" y="175" font-size="76" font-weight="bold" fill="#ffffff">Nuvia <tspan fill="#ffc68b">Design</tspan></text>
+<text x="72" y="248" font-size="25" letter-spacing="2" fill="#d5ddf3">MOTEUR GRAPHIQUE COMPOSE</text></g>
+<path transform="translate(0 84)" d="M797 114Q782 106 797 98L934 34Q950 27 966 34L1103 98Q1118 106 1103 114L966 178Q950 185 934 178Z" fill="#4d2b63" stroke="#ffc68b" stroke-width="2"/><path transform="translate(0 42)" d="M797 114Q782 106 797 98L934 34Q950 27 966 34L1103 98Q1118 106 1103 114L966 178Q950 185 934 178Z" fill="#a74072" stroke="#ffc68b" stroke-width="2"/><path transform="translate(0 0)" d="M797 114Q782 106 797 98L934 34Q950 27 966 34L1103 98Q1118 106 1103 114L966 178Q950 185 934 178Z" fill="url(#ink)" stroke="#ffc68b" stroke-width="2"/><path fill="#44214b" d="M877 106L950 72L1023 106L950 140Z"/><circle cx="950" cy="106" r="13" fill="#ffc68b"/></svg>

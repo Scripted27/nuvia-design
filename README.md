@@ -1,49 +1,57 @@
-![Nuvia Design — moteur graphique Compose](docs/assets/nuvia-design.svg)
+![Nuvia Design — Moteur graphique Compose](docs/showcase/cover.svg)
 
-# Nuvia Design Engine
+<p align="center"><strong>Une même bibliothèque pour le toucher et la télécommande.</strong></p>
 
-**Une bibliothèque Kotlin et Compose pour créer des interfaces Android qui fonctionnent au toucher comme à la télécommande.**
+<p align="center"><a href="#navigation">Navigation TV</a> · <a href="#rendu">Effets visuels</a> · <a href="#architecture">Architecture</a> · <a href="#exemples">Exemples</a></p>
 
-[Composants TV](docs/COMPOSANTS-TV.md) · [API publiques](docs/API-PUBLIQUES.md) · [Exemples](#exemples) · [Compilation](#compilation) · [Licence](LICENSE)
+Nuvia Design est le moteur graphique de [Nuvia TV](https://github.com/Scripted27/nuvia-tv). Ses composants Kotlin et Jetpack Compose permettent à une application Android de personnaliser ses écrans tout en conservant une navigation cohérente au fil des changements de disposition.
 
-## Du premier écran au retour du focus
+![Démo Android TV avec une bannière et l’onglet Bibliothèque sélectionné](docs/showcase/tv-demo.jpg)
 
-Une application TV doit indiquer où se trouve le focus, même après la fermeture d’un dialogue ou la disparition d’une source vidéo. Nuvia Design fournit les composants, les états visuels et les règles de navigation. L’application choisit le contenu et conserve la maîtrise des actions.
+*Les six captures de cette page proviennent des deux applications de démonstration exécutées sur [émulateurs Android et Android TV](https://github.com/Scripted27/nuvia-design/actions/runs/53216788942).*
 
-| Besoin | Point d’entrée |
+<a id="navigation"></a>
+## À la télécommande, garder le fil
+
+Le contour turquoise indique où se trouve le focus. Dans la démo TV, la barre de navigation peut passer au-dessus du contenu ou se ranger sur un côté. Dans les deux exemples ci-dessous, le même onglet **Bibliothèque** reste identifiable.
+
+| Menu à gauche | Menu à droite |
+| :---: | :---: |
+| ![Navigation à gauche](docs/showcase/tv-rail-start.jpg) | ![Navigation à droite](docs/showcase/tv-rail-end.jpg) |
+
+L’application choisit si le déplacement du focus suffit pour changer d’onglet ou si l’utilisateur doit appuyer sur **OK**. Lorsqu’un dialogue se ferme, le moteur peut rendre le focus au bouton qui l’a ouvert.
+
+<a id="rendu"></a>
+## Adapter les effets à l’appareil
+
+Lorsqu’Android permet de flouter l’arrière-plan, le menu peut se détacher du contenu par un effet de profondeur. Si cet effet est indisponible, le moteur propose une surface de remplacement qui conserve le contraste des commandes.
+
+| Flou natif | Rendu de remplacement |
+| :---: | :---: |
+| ![Menu devant un arrière-plan flouté](docs/showcase/tv-backdrop-native.jpg) | ![Menu sans flou avec panneau de contraste](docs/showcase/tv-backdrop-fallback.jpg) |
+
+### Sur un écran tactile
+
+La démo Android permet d’ajuster la taille des icônes, l’arrondi des panneaux et le thème. Le résultat apparaît dans le même écran, à côté des réglages.
+
+![Démo Android avec les curseurs de personnalisation et le choix du thème](docs/showcase/compose-demo.jpg)
+
+<a id="architecture"></a>
+## Comment le moteur s’intègre
+
+![Les démos Android et Android TV partagent les composants Compose et les contrats Kotlin](docs/showcase/architecture.svg)
+
+**engine-core** définit les états, les paramètres visuels et les règles de navigation en Kotlin pur. **engine-ui** les traduit en composants Compose. L’application hôte fournit les données, les actions et les sources multimédias. Elle reste responsable du cycle de vie de ses lecteurs et de ses autorisations Android.
+
+<a id="exemples"></a>
+## Explorer les exemples
+
+| Pour commencer | Code de démonstration |
 | --- | --- |
-| Définir les couleurs, la typographie et les comportements de focus | [Contrats Kotlin du moteur](engine-core/) |
-| Composer une grille, une rangée ou un dialogue à la télécommande | [Bibliothèque Compose](engine-ui/) |
-| Adapter les effets et les transitions au matériel | [Profils de rendu](docs/MOTEUR-PREMIUM.md) |
-| Accueillir une surface vidéo fournie par le client | [Cadre média et états de lecture](docs/MEDIA-ADAPTATIF.md) |
-| Gérer la reprise et la libération des ressources | [Cycle de vie du rendu](docs/RESILIENCE-CYCLE-DE-VIE.md) |
+| Composer un premier écran | [Thème, onglets et bannière](https://github.com/Scripted27/nuvia-design/blob/c2844bfb19af45a062dd8113f55ad7544b4efbc6/demo-tv/src/main/kotlin/io/nuvia/design/tv/MinimalIntegrationExample.kt) |
+| Rétablir le focus après une action | [Dialogue et télécommande](https://github.com/Scripted27/nuvia-design/blob/c2844bfb19af45a062dd8113f55ad7544b4efbc6/demo-tv/src/main/kotlin/io/nuvia/design/tv/DialogIntegrationExample.kt) |
+| Accueillir une surface vidéo | [Cadre média](https://github.com/Scripted27/nuvia-design/blob/c2844bfb19af45a062dd8113f55ad7544b4efbc6/demo-tv/src/main/kotlin/io/nuvia/design/tv/MediaIntegrationExample.kt) |
 
-## Exemples
+**En développement.** La [validation de la révision `c2844bf`](https://github.com/Scripted27/nuvia-design/actions/runs/53216788942) a réussi sur Android 35 et Android TV 36 en émulation. Les performances sur appareil physique restent à mesurer. Aucune version officielle du moteur n’est publiée.
 
-Les deux applications de démonstration consomment le même moteur. [Android](demo-android/) présente l’intégration mobile. [Android TV](demo-tv/) permet d’explorer les parcours D-pad.
-
-- [Premier écran](demo-tv/src/main/kotlin/io/nuvia/design/tv/MinimalIntegrationExample.kt) — thème, onglets et bannière.
-- [Dialogue](demo-tv/src/main/kotlin/io/nuvia/design/tv/DialogIntegrationExample.kt) — choix initial et retour au contrôle d’origine.
-- [Média](demo-tv/src/main/kotlin/io/nuvia/design/tv/MediaIntegrationExample.kt) — affichage d’une surface pilotée par l’hôte.
-- [Profils visuels](demo-tv/src/main/kotlin/io/nuvia/design/tv/PremiumShowcaseExample.kt) — comparaison des variantes de rendu.
-
-## Compilation
-
-À la racine du dépôt, avec JDK 17, Gradle 9.9.4, Python 3 et la plateforme Android 37.1 installés.
-
-```sh
-python3 tools/test-engine-independence.py
-python3 tools/check-engine-independence.py --root .
-gradle --no-daemon :engine-core:test :engine-ui:test
-gradle --no-daemon :demo-android:assembleDebug :demo-tv:assembleDebug
-```
-
-Le [workflow de validation](.github/workflows/engine-core.yml) vérifie aussi la séparation entre le moteur et ses clients, construit la démo TV optimisée et exécute les parcours sur émulateurs Android 35 et Android TV 36. Les [mesures physiques](docs/physical-tv-validation.md) sont suivies séparément.
-
-## Intégration dans une application
-
-Le [guide UI](docs/INTEGRATION-UI.md) détaille les paramètres des composants. Le [guide de distribution](docs/DISTRIBUTION.md) décrit le build composite Gradle utilisé par [Nuvia TV](https://github.com/Scripted27/nuvia-tv). Le client épingle une révision du moteur afin de reproduire le même assemblage.
-
-**Statut** · En développement. Aucune version Maven ou AAR officielle publiée.
-
-[Architecture](docs/ARCHITECTURE.md) · [Feuille de route](docs/ROADMAP.md) · [Licence propriétaire](LICENSE) · [Composants tiers](NOTICE)
+[Sources et compilation](https://github.com/Scripted27/nuvia-design/blob/c2844bfb19af45a062dd8113f55ad7544b4efbc6/README.md) · [Architecture](https://github.com/Scripted27/nuvia-design/blob/c2844bfb19af45a062dd8113f55ad7544b4efbc6/docs/ARCHITECTURE.md) · [Licence propriétaire](https://github.com/Scripted27/nuvia-design/blob/c2844bfb19af45a062dd8113f55ad7544b4efbc6/LICENSE) · [Notices tierces](https://github.com/Scripted27/nuvia-design/blob/c2844bfb19af45a062dd8113f55ad7544b4efbc6/NOTICE)
