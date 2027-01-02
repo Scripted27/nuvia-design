@@ -82,7 +82,7 @@ jobs:
           path = Path("gradle/verification-metadata.xml")
           text = path.read_text()
           component = re.search(
-              r'<component group="org\.jetbrains\.kotlin" name="kotlin-stdlib"[^>]*>(.*?)</component>',
+              r'<component group="org\.jetbrains\.kotlin" name="kotlin-stdlib" version="2\.5\.0">(.*?)</component>',
               text, re.S)
           assert component, "kotlin-stdlib component not found"
           artifact = re.search(
