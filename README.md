@@ -54,4 +54,8 @@ La démo Android permet d’ajuster la taille des icônes, l’arrondi des panne
 
 **En développement.** La [validation de la révision `c2844bf`](https://github.com/Scripted27/nuvia-design/actions/runs/53216788942) a réussi sur Android 35 et Android TV 36 en émulation. Les performances sur appareil physique restent à mesurer. Aucune version officielle du moteur n’est publiée.
 
-[Sources et compilation](https://github.com/Scripted27/nuvia-design/blob/c2844bfb19af45a062dd8113f55ad7544b4efbc6/README.md) · [Architecture](https://github.com/Scripted27/nuvia-design/blob/c2844bfb19af45a062dd8113f55ad7544b4efbc6/docs/ARCHITECTURE.md) · [Licence propriétaire](https://github.com/Scripted27/nuvia-design/blob/c2844bfb19af45a062dd8113f55ad7544b4efbc6/LICENSE) · [Notices tierces](https://github.com/Scripted27/nuvia-design/blob/c2844bfb19af45a062dd8113f55ad7544b4efbc6/NOTICE)
+[Sources et compilation](https://github.com/Scripted27/nuvia-design/blob/c2844bfb19af45a062dd8113f55ad7544b4efbc6/README.md) · [Architecture](https://github.com/Scripted27/nuvia-design/blob/c2844bfb19af45a062dd8113f55ad7544b4efbc6/docs/ARCHITECTURE.md) · [Licence propriétaire](LICENSE) · [Notices tierces](NOTICE)
+
+## Propriété intellectuelle et sécurité
+
+Copyright © 2026–2027 Belkacem BENSMAÏNE. Tous droits réservés. Dépôt public consultable, non open source. Voir la [licence propriétaire](LICENSE), les [notices tierces](NOTICE), les [conditions de contribution](CONTRIBUTING.md) et la [politique de sécurité](SECURITY.md). Les droits des tiers, les conditions GitHub et les exceptions légales applicables restent préservés.
