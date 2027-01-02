@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -94,7 +95,7 @@ class EngineReliabilityInstrumentedTest {
                         EngineButton(
                             label = "Premier", onClick = { open = true },
                             modifier = Modifier.then(
-                                androidx.compose.ui.focus.focusRequester(first),
+                                focusRequester(first),
                             ),
                             focusTokens = EngineFocusTokens(
                                 requestInitialFocus = true, animationDurationMs = 0,
@@ -103,7 +104,7 @@ class EngineReliabilityInstrumentedTest {
                         EngineButton(
                             label = "Second", onClick = {},
                             modifier = Modifier.then(
-                                androidx.compose.ui.focus.focusRequester(second),
+                                focusRequester(second),
                             ),
                             focusTokens = EngineFocusTokens(animationDurationMs = 0),
                         )
@@ -151,7 +152,7 @@ class EngineReliabilityInstrumentedTest {
                     EngineButton(
                         label = "Menu", onClick = { open = true },
                         modifier = Modifier.then(
-                            androidx.compose.ui.focus.focusRequester(opener),
+                            focusRequester(opener),
                         ),
                         focusTokens = EngineFocusTokens(
                             requestInitialFocus = true, animationDurationMs = 0,
