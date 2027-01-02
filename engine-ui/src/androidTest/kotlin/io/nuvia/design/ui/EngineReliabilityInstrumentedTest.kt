@@ -94,18 +94,14 @@ class EngineReliabilityInstrumentedTest {
                     Row {
                         EngineButton(
                             label = "Premier", onClick = { open = true },
-                            modifier = Modifier.then(
-                                focusRequester(first),
-                            ),
+                            modifier = Modifier.focusRequester(first),
                             focusTokens = EngineFocusTokens(
                                 requestInitialFocus = true, animationDurationMs = 0,
                             ),
                         )
                         EngineButton(
                             label = "Second", onClick = {},
-                            modifier = Modifier.then(
-                                focusRequester(second),
-                            ),
+                            modifier = Modifier.focusRequester(second),
                             focusTokens = EngineFocusTokens(animationDurationMs = 0),
                         )
                     }
@@ -151,9 +147,7 @@ class EngineReliabilityInstrumentedTest {
                 Box(Modifier.size(960.dp, 540.dp)) {
                     EngineButton(
                         label = "Menu", onClick = { open = true },
-                        modifier = Modifier.then(
-                            focusRequester(opener),
-                        ),
+                        modifier = Modifier.focusRequester(opener),
                         focusTokens = EngineFocusTokens(
                             requestInitialFocus = true, animationDurationMs = 0,
                         ),
