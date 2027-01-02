@@ -1,7 +1,7 @@
 name: Dependency verification
 on:
   pull_request:
-    branches: [main]
+    branches: [main, security/gradle-trust-v34]
     paths:
       - '.github/workflows/dependency-verification.yml'
       - '**/*.gradle.kts'
@@ -72,7 +72,7 @@ jobs:
       - run: sdkmanager --install "platforms;android-37.1"
       - name: Flip one pinned fingerprint and require strict rejection
         run: |
-          set -uo pipefail
+          set -euo pipefail
           python3 - <<'PY'
           # Tamper an artifact :engine-core:test actually resolves
           # (kotlin-stdlib jar); flipping an unresolved artifact would
@@ -100,6 +100,7 @@ jobs:
             tail -n 100 tamper.log >&2
             exit 1
           fi
-          grep -qi "dependency verification" tamper.log
-          grep -i -m 3 "verification" tamper.log
+          grep -Eiq "dependency verification failed" tamper.log
+          grep -Eiq "kotlin-stdlib[^[:space:]]*\\.jar" tamper.log
+          grep -Eiq "checksum|sha256" tamper.log
           echo "Tampered fingerprint rejected by strict dependency verification"
