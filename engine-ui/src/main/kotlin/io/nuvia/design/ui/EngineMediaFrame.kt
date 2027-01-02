@@ -192,13 +192,14 @@ fun <T : View> EngineMediaFrame(
 /** State presentation drawn above the host content; never captures focus. */
 @Composable
 private fun BoxScope.EngineMediaStateOverlay(state: EngineMediaState, message: String?) {
+    val strings = LocalEngineStrings.current
     when (state) {
         EngineMediaState.PRESENTING -> Unit
         EngineMediaState.LOADING, EngineMediaState.BUFFERING -> {
             Box(
                 Modifier.fillMaxSize()
                     .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.35f))
-                    .semantics { contentDescription = message ?: LocalEngineStrings.current.mediaLoading },
+                    .semantics { contentDescription = message ?: strings.mediaLoading },
                 contentAlignment = Alignment.Center,
             ) {
                 if (!EnginePremium.renderProfile().reduceMotion) {
@@ -213,7 +214,6 @@ private fun BoxScope.EngineMediaStateOverlay(state: EngineMediaState, message: S
             )
         }
         EngineMediaState.IDLE, EngineMediaState.ERROR, EngineMediaState.UNAVAILABLE -> {
-            val strings = LocalEngineStrings.current
             val fallback = when (state) {
                 EngineMediaState.IDLE -> strings.mediaIdle
                 EngineMediaState.ERROR -> strings.mediaError

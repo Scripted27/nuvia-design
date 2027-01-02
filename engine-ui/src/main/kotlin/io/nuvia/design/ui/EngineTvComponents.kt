@@ -329,7 +329,7 @@ private fun EngineStateScaffold(
             CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
         }
         Text(
-            text = resolvedTitle,
+            text = title,
             color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
